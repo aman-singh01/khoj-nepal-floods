@@ -12,7 +12,7 @@ import {
   type SituationUpdate,
 } from "@/db/schema";
 import { normalizeName } from "./text";
-import { scoreName, tokenize, MATCH_THRESHOLD } from "./fuzzy";
+import { scoreName, candidateTerms, MATCH_THRESHOLD } from "./fuzzy";
 import { screenText, scrubContacts } from "./safety";
 import { RECORD_TTL_DAYS } from "./env";
 import type { PersonInput, NoteInput } from "./validation";
@@ -285,19 +285,26 @@ export async function searchPersons(params: SearchParams): Promise<PublicPerson[
     return rows.map(toPublicPerson);
   }
 
-  // Name query: pull a broad candidate set with ILIKE, then rank in JS.
-  const likeTerms = [norm, ...tokenize(norm).filter((t) => t.length >= 3)];
+  // Name query: pull a candidate set with ILIKE, then rank in JS. The terms are the
+  // words plus their first/last 3 letters (so misspelt words still match). Rows are
+  // ordered by how many terms they match, then by recency, so that at tens of thousands
+  // of records the right person is not cut off by the row cap.
+  const terms = candidateTerms(norm, true);
   const nameFilter = or(
-    ...likeTerms.map((t) => ilike(persons.nameNormalized, `%${t}%`)),
+    ...terms.map((t) => ilike(persons.nameNormalized, `%${t}%`)),
     ilike(persons.fullName, `%${q}%`),
   )!;
+  const termsMatched = sql<number>`(${sql.join(
+    terms.map((t) => sql`(CASE WHEN ${persons.nameNormalized} ILIKE ${`%${t}%`} THEN 1 ELSE 0 END)`),
+    sql` + `,
+  )})`;
 
   let candidates = await db
     .select()
     .from(persons)
     .where(and(...filters, nameFilter))
-    .orderBy(desc(persons.createdAt))
-    .limit(600);
+    .orderBy(desc(termsMatched), desc(persons.createdAt))
+    .limit(1000);
 
   // Fallback for heavy typos that share no 3-gram token: rank recent records.
   if (candidates.length === 0) {

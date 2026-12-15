@@ -36,7 +36,7 @@ After a cross-border disaster, information about missing people is spread across
 | Area | Details |
 | --- | --- |
 | Records | Two record types, "I'm looking for someone" and "I have information about someone", modelled on Google Person Finder. Status updates change the person's headline status and add to a sighting timeline. |
-| Fuzzy search | Handles typos and transliteration, so "arati shresta" finds "Aarati Shrestha". Candidates come from SQL and are ranked in the app (trigram Dice + token containment), so no Postgres extension is needed ([ADR-0004](docs/decisions/0004-in-app-fuzzy-name-matching.md)). |
+| Fuzzy search | Handles typos and transliteration, so "arati shresta" finds "Aarati Shrestha". Candidates come from SQL and are ranked in the app (spelling-variant folding, word-by-word matching), so no Postgres extension is needed. Measured on synthetic names: [how well it works and where it fails](docs/MATCHING_EVAL.md) ([ADR-0004](docs/decisions/0004-in-app-fuzzy-name-matching.md), [ADR-0007](docs/decisions/0007-measured-name-matching.md)). |
 | Privacy | Submitter phone and email are never public or exported; contact goes through a moderator. IPs are stored as salted hashes. Imported text is scrubbed of phone numbers, emails, ID numbers and dates of birth. |
 | Anti-abuse | Per-IP rate limits, a honeypot field, automatic hold for records mentioning money, a report button, and auto-hold after repeated reports. |
 | Live updates | Pages poll a small `/api/live/*` version endpoint and re-render on change ([ADR-0003](docs/decisions/0003-polling-not-websockets.md)). |
@@ -62,7 +62,7 @@ After a cross-border disaster, information about missing people is spread across
 | --- | --- |
 | [![Moderation](docs/screenshots/moderation.png)](docs/screenshots/moderation.png) | [![Home dark](docs/screenshots/home-dark.png)](docs/screenshots/home-dark.png) |
 
-Screenshots can be regenerated with `npm run shots` while the app is running.
+Screenshots can be regenerated with `npm run shots` while the app is running. The name-matching measurement is reproduced with `npm run eval:matching` (about 20 minutes).
 
 ## Architecture
 
@@ -108,6 +108,7 @@ Each decision has a short ADR in [`docs/decisions/`](docs/decisions/).
 | 4 | [Fuzzy matching in the app](docs/decisions/0004-in-app-fuzzy-name-matching.md) | No `pg_trgm` dependency and the ranking is easy to test. |
 | 5 | [Imported data stays unverified](docs/decisions/0005-importing-community-data-as-unverified.md) | Clear provenance, PII scrubbing and no export loops. |
 | 6 | [Grace period for feed changes](docs/decisions/0006-feed-reconciliation.md) | A human confirms removals, and a broken feed can't delete records. |
+| 7 | [Measured name matching](docs/decisions/0007-measured-name-matching.md) | Folding, candidate ordering and threshold chosen from a measurement ([results](docs/MATCHING_EVAL.md)). |
 
 ## Tech stack
 
