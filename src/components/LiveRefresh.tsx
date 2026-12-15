@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/i18n/client";
 
 type Phase = "live" | "slow" | "stopped";
 
@@ -21,7 +22,7 @@ export function LiveRefresh({
   src,
   initialVersion,
   intervalMs = 10_000,
-  label = "Live",
+  label,
   className = "",
 }: {
   src: string;
@@ -31,6 +32,7 @@ export function LiveRefresh({
   className?: string;
 }) {
   const router = useRouter();
+  const { t } = useT();
   const version = useRef<string | null>(initialVersion);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backoff = useRef(0);
@@ -127,7 +129,7 @@ export function LiveRefresh({
               : "bg-slate-400"
         }`}
       />
-      <span aria-live="polite">{flash ? "Updated just now" : label}</span>
+      <span aria-live="polite">{flash ? t("live.updated") : (label ?? t("live.label"))}</span>
     </span>
   );
 }

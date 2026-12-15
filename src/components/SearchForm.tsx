@@ -1,4 +1,5 @@
-import { STATUS_LABELS } from "@/lib/validation";
+import { STATUSES } from "@/lib/validation";
+import { getT } from "@/i18n/server";
 
 function SearchIcon() {
   return (
@@ -23,13 +24,14 @@ function SearchIcon() {
  * Plain GET form - no JavaScript required, shareable/bookmarkable result URLs,
  * and it works on the slowest connection.
  */
-export function SearchForm({
+export async function SearchForm({
   defaults,
   compact = false,
 }: {
   defaults?: { q?: string; status?: string; nationality?: string };
   compact?: boolean;
 }) {
+  const { t } = await getT();
   return (
     <form
       action="/persons"
@@ -42,7 +44,7 @@ export function SearchForm({
     >
       <div className={compact ? "min-w-[12rem] flex-1" : "sm:col-span-2"}>
         <label htmlFor="q" className="sr-only">
-          Name
+          {t("search.name")}
         </label>
         <div className="relative">
           <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center">
@@ -53,7 +55,7 @@ export function SearchForm({
             name="q"
             type="search"
             defaultValue={defaults?.q ?? ""}
-            placeholder="Search by name — any spelling"
+            placeholder={t("search.placeholder")}
             className="field py-3 pl-11 text-base"
             autoComplete="off"
           />
@@ -64,7 +66,7 @@ export function SearchForm({
         <div className="flex flex-wrap gap-3 sm:col-span-2">
           <div className="min-w-[9rem] flex-1">
             <label htmlFor="status" className="mb-1 block text-xs font-medium text-muted">
-              Status
+              {t("search.status")}
             </label>
             <select
               id="status"
@@ -72,10 +74,10 @@ export function SearchForm({
               defaultValue={defaults?.status ?? ""}
               className="field"
             >
-              <option value="">Any</option>
-              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+              <option value="">{t("search.any")}</option>
+              {STATUSES.map((value) => (
                 <option key={value} value={value}>
-                  {label}
+                  {t(`status.${value}` as never)}
                 </option>
               ))}
             </select>
@@ -85,13 +87,13 @@ export function SearchForm({
               htmlFor="nationality"
               className="mb-1 block text-xs font-medium text-muted"
             >
-              Nationality
+              {t("search.nationality")}
             </label>
             <input
               id="nationality"
               name="nationality"
               defaultValue={defaults?.nationality ?? ""}
-              placeholder="e.g. India, Nepal"
+              placeholder={t("search.nationalityExample")}
               className="field"
             />
           </div>
@@ -99,7 +101,7 @@ export function SearchForm({
       )}
 
       <button type="submit" className={`btn-primary ${compact ? "" : "sm:col-span-2"}`}>
-        Search records
+        {t("search.button")}
       </button>
     </form>
   );
