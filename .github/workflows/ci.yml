@@ -27,3 +27,23 @@ jobs:
           IP_HASH_SALT: ci
           MODERATION_TOKEN: ci-token
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
+
+  e2e:
+    # Real browser: add a record, search, moderation, headers, accessibility (axe).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: End-to-end and accessibility tests
+        run: npm run test:e2e
+        env:
+          CI: "true"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
