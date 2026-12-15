@@ -57,6 +57,8 @@ The rows labelled "all misspellings" in the full tables below include surname-on
 
 ## Full results
 
+These tables were produced again after the `name_latin` column was added (a full re-run, about 18 minutes) and came out identical, so the column changes where the search looks, not what it returns for Latin-letter names.
+
 ### 500 records, 1200 queries (150 per kind)
 
 **Search as deployed (`searchPersons`)**
