@@ -56,6 +56,12 @@ Deploy.
 6h with no plan limits. Add a repo secret **`DATABASE_URL`** (same string as
 step 1) and enable Actions. Or run `npm run data:watch` on any always-on box.
 
+The run turns red when the secret is unusable or when a pull cannot store its
+results. Its first step, `npm run db:check-url`, says what is wrong with the
+secret (empty, wrapped in quotes, not a Postgres URL) without printing it, since
+the logs of a public repository are public. Run the same command locally to
+check a value.
+
 ## 5. Before a real public launch
 
 See [`INTEGRATIONS.md` §5](INTEGRATIONS.md) — this is a template, not a staffed

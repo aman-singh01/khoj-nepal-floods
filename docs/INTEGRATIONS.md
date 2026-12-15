@@ -64,7 +64,7 @@ curl -X POST 'https://YOUR_HOST/api/pfif/import?source=np-nrcs' \
   --data-binary @partner-export.xml
 ```
 
-Response: `{ "imported": N, "updated": N, "skipped": N, "errors": [...] }`.
+Response: `{ "imported": N, "updated": N, "unchanged": N, "skipped": N, "errors": [...] }`. `unchanged` records were already stored exactly as sent and are left alone (their "updated" time does not move); `skipped` are records that could not be stored, with the reason in `errors`.
 
 ### b. Scheduled feed pull
 

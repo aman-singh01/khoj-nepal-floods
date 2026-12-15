@@ -14,6 +14,13 @@ export interface NormalizedUpdate {
 export interface RefreshResult {
   fetched: number;
   inserted: number;
+  /** Filtered out (too old, off-topic) or already stored. Not errors. */
   skipped: number;
+  /** Items the database accepted: the new ones plus the ones it already had. */
+  stored: number;
+  /** Feeds that could not be fetched or parsed. */
+  failedFeeds: number;
+  /** Items that could not be written. */
+  failedWrites: number;
   errors: string[];
 }

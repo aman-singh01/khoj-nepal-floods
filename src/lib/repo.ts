@@ -498,10 +498,28 @@ export async function allPublicForExport(since?: Date) {
  * `import:<sourceId>:<externalId>` so re-running a feed updates in place.
  * These records are marked as a verified source and skip the moderation hold.
  */
+export type ImportOutcome = "imported" | "updated" | "unchanged";
+
+/** Does the stored row already hold exactly these values? Dates compare by instant. */
+function sameContent(row: Person, values: Record<string, unknown>): boolean {
+  return Object.entries(values).every(([key, value]) => {
+    const stored = (row as Record<string, unknown>)[key];
+    if (stored instanceof Date || value instanceof Date) {
+      return stored instanceof Date && value instanceof Date && stored.getTime() === value.getTime();
+    }
+    return stored === value;
+  });
+}
+
+/**
+ * Add or refresh one record from a feed. A record whose content has not changed since
+ * the last pull is left exactly as it is, so its updated_at keeps meaning "something
+ * about this person changed" and not "we looked at it again".
+ */
 export async function upsertImported(
   rec: NormalizedRecord,
   sourceId: string,
-): Promise<"imported" | "updated"> {
+): Promise<ImportOutcome> {
   const db = await getDb();
   const key = `${sourceId}:${rec.externalId}`.slice(0, 300);
   const src = `import:${sourceId}`;
@@ -538,34 +556,36 @@ export async function upsertImported(
   };
 
   const [existing] = await db
-    .select({
-      id: persons.id,
-      moderationState: persons.moderationState,
-      feedMissingSince: persons.feedMissingSince,
-    })
+    .select()
     .from(persons)
     .where(eq(persons.pfifRecordId, key))
     .limit(1);
 
   let personId: string;
-  let outcome: "imported" | "updated";
+  let outcome: ImportOutcome;
   if (existing) {
     personId = existing.id;
     // Refresh the data but leave moderationState alone — a moderator may have
     // published or hidden this record since the last pull.
     const { moderationState: _omit, ...updatable } = personValues;
     void _omit;
-    // The record is back in the feed: clear any "missing from feed" flag, and
-    // if reconciliation had auto-held it, un-hold it.
-    const recovered = {
-      ...updatable,
-      feedMissingSince: null,
-      ...(existing.feedMissingSince && existing.moderationState === "pending"
-        ? { moderationState: "published" as const }
-        : {}),
-    };
-    await db.update(persons).set(recovered).where(eq(persons.id, personId));
-    outcome = "updated";
+    const { updatedAt: _stamp, ...content } = updatable;
+    void _stamp;
+    if (existing.feedMissingSince === null && sameContent(existing, content)) {
+      outcome = "unchanged";
+    } else {
+      // The record is back in the feed: clear any "missing from feed" flag, and
+      // if reconciliation had auto-held it, un-hold it.
+      const recovered = {
+        ...updatable,
+        feedMissingSince: null,
+        ...(existing.feedMissingSince && existing.moderationState === "pending"
+          ? { moderationState: "published" as const }
+          : {}),
+      };
+      await db.update(persons).set(recovered).where(eq(persons.id, personId));
+      outcome = "updated";
+    }
   } else {
     const [row] = await db
       .insert(persons)
@@ -580,6 +600,7 @@ export async function upsertImported(
     outcome = "imported";
   }
 
+  let notesChanged = false;
   for (const n of rec.notes ?? []) {
     const noteKey = `${sourceId}:${n.externalId}`.slice(0, 300);
     const noteValues = {
@@ -596,15 +617,34 @@ export async function upsertImported(
       createdAt: n.createdAt ?? undefined,
     };
     const [exN] = await db
-      .select({ id: notes.id })
+      .select({
+        id: notes.id,
+        text: notes.text,
+        statusReported: notes.statusReported,
+        lastKnownLocation: notes.lastKnownLocation,
+        authorName: notes.authorName,
+      })
       .from(notes)
       .where(eq(notes.pfifNoteId, noteKey))
       .limit(1);
-    if (exN) {
-      await db.update(notes).set(noteValues).where(eq(notes.id, exN.id));
-    } else {
+    if (!exN) {
       await db.insert(notes).values(noteValues);
+      notesChanged = true;
+    } else if (
+      exN.text !== noteValues.text ||
+      exN.statusReported !== noteValues.statusReported ||
+      exN.lastKnownLocation !== noteValues.lastKnownLocation ||
+      exN.authorName !== noteValues.authorName
+    ) {
+      await db.update(notes).set(noteValues).where(eq(notes.id, exN.id));
+      notesChanged = true;
     }
+  }
+
+  // A new or edited sighting means something about this person changed.
+  if (notesChanged && outcome === "unchanged") {
+    await db.update(persons).set({ updatedAt: new Date() }).where(eq(persons.id, personId));
+    outcome = "updated";
   }
 
   return outcome;

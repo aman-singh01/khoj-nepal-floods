@@ -3,7 +3,8 @@ name: Pull event data
 # Keeps the /updates stream and the enabled person-record feeds fresh on a
 # schedule, independent of site traffic.
 # Needs a repo secret DATABASE_URL pointing at the production Postgres
-# (same one the deployed site uses, schema already migrated).
+# (same one the deployed site uses, schema already migrated). The run fails (red)
+# when the secret is unusable or when the pull cannot store its results.
 
 on:
   schedule:
@@ -24,6 +25,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Check the DATABASE_URL secret
+        run: npm run db:check-url
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
       - name: Pull event updates (news / humanitarian)
         run: npm run updates:pull
         env:

@@ -85,6 +85,9 @@ export async function refreshUpdates(): Promise<RefreshResult> {
     fetched: 0,
     inserted: 0,
     skipped: 0,
+    stored: 0,
+    failedFeeds: 0,
+    failedWrites: 0,
     errors: [],
   };
   const cutoff = Date.now() - MAX_AGE_DAYS * 86_400_000;
@@ -94,6 +97,7 @@ export async function refreshUpdates(): Promise<RefreshResult> {
     try {
       items = await collectFeed(feed);
     } catch (e) {
+      result.failedFeeds++;
       result.errors.push(`${feed.id}: ${(e as Error).message}`);
       continue;
     }
@@ -110,9 +114,11 @@ export async function refreshUpdates(): Promise<RefreshResult> {
       }
       try {
         const isNew = await upsertUpdate(u);
+        result.stored++;
         if (isNew) result.inserted++;
         else result.skipped++;
       } catch (e) {
+        result.failedWrites++;
         result.errors.push(`${feed.id} "${u.title.slice(0, 40)}": ${(e as Error).message}`);
       }
     }
