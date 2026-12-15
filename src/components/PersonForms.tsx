@@ -49,6 +49,7 @@ export function AddNoteForm({ personId }: { personId: string }) {
   const [state, action] = useActionState(submitNote, initial);
   const { t } = useT();
   const err = useErrors(state);
+  const v = state.values ?? {};
 
   if (state.ok) return <Result state={state} />;
 
@@ -58,7 +59,7 @@ export function AddNoteForm({ personId }: { personId: string }) {
       <input type="hidden" name="personId" value={personId} />
 
       <Field label={t("note.type")} name="noteType">
-        <select name="noteType" defaultValue="sighting" className={inputClass}>
+        <select name="noteType" defaultValue={v.noteType ?? "sighting"} className={inputClass}>
           <option value="sighting">{t("note.sighting")}</option>
           <option value="status_update">{t("note.statusUpdate")}</option>
           <option value="general">{t("note.general")}</option>
@@ -72,12 +73,12 @@ export function AddNoteForm({ personId }: { personId: string }) {
         error={err.text}
         hint={t("note.whatKnowHint")}
       >
-        <textarea name="text" rows={3} required className={inputClass} />
+        <textarea name="text" rows={3} required defaultValue={v.text} className={inputClass} />
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("note.statusNow")} name="statusReported">
-          <select name="statusReported" defaultValue="" className={inputClass}>
+          <select name="statusReported" defaultValue={v.statusReported ?? ""} className={inputClass}>
             <option value="">{t("note.dontChange")}</option>
             {STATUSES.filter((s) => s !== "missing").map((s) => (
               <option key={s} value={s}>
@@ -87,23 +88,24 @@ export function AddNoteForm({ personId }: { personId: string }) {
           </select>
         </Field>
         <Field label={t("note.location")} name="lastKnownLocation" error={err.lastKnownLocation}>
-          <input name="lastKnownLocation" className={inputClass} />
+          <input name="lastKnownLocation" defaultValue={v.lastKnownLocation} className={inputClass} />
         </Field>
         <Field label={t("form.yourName")} name="authorName" required error={err.authorName}>
-          <input name="authorName" required className={inputClass} />
+          <input name="authorName" required defaultValue={v.authorName} className={inputClass} />
         </Field>
         <Field label={t("note.role")} name="authorRelation">
           <input
             name="authorRelation"
+            defaultValue={v.authorRelation}
             placeholder={t("note.roleExample")}
             className={inputClass}
           />
         </Field>
         <Field label={t("note.emailPrivate")} name="authorEmail" error={err.authorEmail}>
-          <input name="authorEmail" type="email" className={inputClass} />
+          <input name="authorEmail" type="email" defaultValue={v.authorEmail} className={inputClass} />
         </Field>
         <Field label={t("note.phonePrivate")} name="authorPhone">
-          <input name="authorPhone" className={inputClass} />
+          <input name="authorPhone" defaultValue={v.authorPhone} className={inputClass} />
         </Field>
       </div>
 
@@ -117,6 +119,7 @@ export function ContactForm({ personId }: { personId: string }) {
   const [state, action] = useActionState(submitContact, initial);
   const { t } = useT();
   const err = useErrors(state);
+  const v = state.values ?? {};
 
   return (
     <form action={action} className="space-y-4">
@@ -129,7 +132,7 @@ export function ContactForm({ personId }: { personId: string }) {
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("form.yourName")} name="fromName" required error={err.fromName}>
-              <input name="fromName" required className={inputClass} />
+              <input name="fromName" required defaultValue={v.fromName} className={inputClass} />
             </Field>
             <Field
               label={t("contact.how")}
@@ -138,11 +141,11 @@ export function ContactForm({ personId }: { personId: string }) {
               error={err.fromContact}
               hint={t("contact.howHint")}
             >
-              <input name="fromContact" required className={inputClass} />
+              <input name="fromContact" required defaultValue={v.fromContact} className={inputClass} />
             </Field>
           </div>
           <Field label={t("contact.message")} name="message" required error={err.message}>
-            <textarea name="message" rows={3} required className={inputClass} />
+            <textarea name="message" rows={3} required defaultValue={v.message} className={inputClass} />
           </Field>
           <Honeypot />
           <SubmitButton pendingText={t("contact.sending")}>{t("contact.send")}</SubmitButton>

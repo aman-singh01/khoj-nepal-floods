@@ -14,7 +14,8 @@ import {
   RemoveRecordForm,
 } from "@/components/PersonForms";
 import { OfficialResources } from "@/components/OfficialResources";
-import { avatarHue, formatAge, relativeTime, STATUS_LABELS } from "@/lib/ui";
+import { avatarHue, formatAge, relativeTime } from "@/lib/ui";
+import { getT } from "@/i18n/server";
 import { SITE_URL } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -29,9 +30,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const data = await getPersonPublic(id).catch(() => null);
-  if (!data) return { title: "Record not found" };
+  const { t } = await getT();
+  if (!data) return { title: t("rec.notFoundTitle") };
   return {
-    title: `${data.person.fullName} — ${STATUS_LABELS[data.person.status]}`,
+    title: `${data.person.fullName} — ${t(`status.${data.person.status}` as never)}`,
     description: data.person.description ?? undefined,
   };
 }
@@ -45,6 +47,7 @@ export default async function PersonPage({
 }) {
   const { id } = await params;
   const sp = await searchParams;
+  const { t, locale } = await getT();
   const [data, version] = await Promise.all([
     getPersonPublic(id).catch(() => null),
     personVersion(id).catch(() => null),
@@ -59,15 +62,15 @@ export default async function PersonPage({
   const photoErr = sp.photo === "err";
 
   const details: [string, string | null][] = [
-    ["Also known as", person.alsoKnownAs],
-    ["Age", formatAge(person)],
-    ["Sex", person.sex === "unknown" ? null : person.sex],
-    ["Nationality", person.nationality],
-    ["Home", person.homeLocation],
-    ["Last seen", person.lastSeenLocation],
+    [t("rec.akaLabel"), person.alsoKnownAs],
+    [t("rec.ageLabel"), formatAge(person, t)],
+    [t("rec.sexLabel"), person.sex === "unknown" ? null : t(`sex.${person.sex}` as never)],
+    [t("rec.nationalityLabel"), person.nationality],
+    [t("rec.homeLabel"), person.homeLocation],
+    [t("rec.lastSeenLabel"), person.lastSeenLocation],
     [
-      "Last seen on",
-      person.lastSeenAt ? new Date(person.lastSeenAt).toLocaleDateString() : null,
+      t("rec.lastSeenOnLabel"),
+      person.lastSeenAt ? new Date(person.lastSeenAt).toLocaleDateString(locale) : null,
     ],
   ];
 
@@ -80,25 +83,20 @@ export default async function PersonPage({
           href="/persons"
           className="inline-flex items-center gap-1 text-muted transition hover:text-text"
         >
-          <span aria-hidden>←</span> Back to search
+          <span aria-hidden>←</span> {t("rec.back")}
         </Link>
       </p>
 
       {justCreated && (
-        <Callout tone={pending ? "warn" : "success"} title="Record submitted">
+        <Callout tone={pending ? "warn" : "success"} title={t("rec.submitted")}>
           {pending ? (
-            <p>
-              Because it mentioned payment or contact details in the description,
-              this record is <strong>held for a moderator</strong> and is not
-              public yet. You will still see it on this page.
-            </p>
+            <p>{t("rec.pendingBody")}</p>
           ) : (
-            <p>Your record is now public and searchable.</p>
+            <p>{t("rec.publicBody")}</p>
           )}
-          {photoErr && <p className="mt-1">Note: the photo could not be saved.</p>}
+          {photoErr && <p className="mt-1">{t("rec.photoErr")}</p>}
           <p className="mt-2">
-            Save this link to check for updates or edit the record from this
-            device:
+            {t("rec.saveLink")}
             <br />
             <code className="break-all text-xs">{shareUrl}</code>
           </p>
@@ -112,7 +110,7 @@ export default async function PersonPage({
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={person.photoUrl}
-                alt={`Photo of ${person.fullName}`}
+                alt={t("rec.photoAlt", { name: person.fullName })}
                 width={144}
                 height={144}
                 className="h-full w-full object-cover"
@@ -136,9 +134,9 @@ export default async function PersonPage({
             </div>
             <p className="text-sm text-muted">
               {person.recordType === "seeking"
-                ? "A family member or friend is looking for this person."
-                : "Someone has posted information about this person."}
-              {person.authorIsVerified && " Posted by a verified responder."}
+                ? t("rec.seekingLine")
+                : t("rec.infoLine")}
+              {person.authorIsVerified && ` ${t("rec.verifiedResponder")}`}
             </p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-sm">
               {details
@@ -153,11 +151,13 @@ export default async function PersonPage({
           </div>
         </div>
         <p className="border-t border-border px-5 py-2.5 text-xs text-muted sm:px-6">
-          Added {relativeTime(person.createdAt)} · last updated{" "}
-          {relativeTime(person.updatedAt)}
+          {t("rec.addedUpdated", {
+            added: relativeTime(person.createdAt, locale),
+            updated: relativeTime(person.updatedAt, locale),
+          })}
           {person.importedFrom
-            ? ` · imported from ${person.importedFrom}`
-            : person.authorName && ` · by ${person.authorName}`}
+            ? ` · ${t("rec.importedFrom", { source: person.importedFrom })}`
+            : person.authorName && ` · ${t("rec.byAuthor", { name: person.authorName })}`}
           {!person.importedFrom &&
             person.authorRelation &&
             ` (${person.authorRelation})`}
@@ -165,17 +165,14 @@ export default async function PersonPage({
       </header>
 
       {person.importedFrom && !person.authorIsVerified && (
-        <Callout tone="warn" title="Unverified — imported from another registry">
-          This record was pulled from{" "}
-          <span className="font-medium">{person.importedFrom}</span>, a community
-          board, and has not been verified by Khoj or an official source. Treat it
-          as a lead, not a confirmation.
+        <Callout tone="warn" title={t("rec.unverifiedTitle")}>
+          {t("rec.unverifiedBody", { source: person.importedFrom })}
         </Callout>
       )}
 
       {person.description && (
         <section>
-          <h2 className="mb-2 font-display text-lg font-semibold">Description</h2>
+          <h2 className="mb-2 font-display text-lg font-semibold">{t("rec.description")}</h2>
           <p className="whitespace-pre-wrap text-sm leading-relaxed">
             {person.description}
           </p>
@@ -187,7 +184,7 @@ export default async function PersonPage({
       <section>
         <div className="mb-4 flex items-baseline gap-3">
           <h2 className="font-display text-lg font-semibold">
-            Updates &amp; sightings
+            {t("rec.updatesTitle")}
           </h2>
           <LiveRefresh
             key={`/api/live/person/${person.id}`}
@@ -197,7 +194,7 @@ export default async function PersonPage({
         </div>
         {notes.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted">
-            No updates yet. If you know anything, add it below.
+            {t("rec.noUpdates")}
           </p>
         ) : (
           <ol className="space-y-5 border-l-2 border-border pl-5">
@@ -207,14 +204,14 @@ export default async function PersonPage({
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-semibold">
                     {n.noteType === "sighting"
-                      ? "Sighting"
+                      ? t("rec.noteSighting")
                       : n.noteType === "status_update"
-                        ? "Status update"
-                        : "Note"}
+                        ? t("rec.noteStatus")
+                        : t("rec.noteNote")}
                   </span>
                   {n.statusReported && <StatusBadge status={n.statusReported} />}
                   <span className="text-xs text-muted">
-                    {relativeTime(n.createdAt)}
+                    {relativeTime(n.createdAt, locale)}
                   </span>
                 </div>
                 <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
@@ -222,9 +219,9 @@ export default async function PersonPage({
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   {n.lastKnownLocation && `📍 ${n.lastKnownLocation} · `}
-                  {n.authorName ?? "Anonymous"}
+                  {n.authorName ?? t("rec.anonymous")}
                   {n.authorRelation && ` (${n.authorRelation})`}
-                  {n.authorIsVerified && " · verified"}
+                  {n.authorIsVerified && ` · ${t("rec.verified")}`}
                 </p>
               </li>
             ))}
@@ -234,14 +231,14 @@ export default async function PersonPage({
 
       <section className="card p-5">
         <h2 className="mb-4 font-display text-lg font-semibold">
-          Add an update or sighting
+          {t("rec.addUpdate")}
         </h2>
         <AddNoteForm personId={person.id} />
       </section>
 
       <section className="card p-5">
         <h2 className="mb-2 font-display text-lg font-semibold">
-          Contact the person who posted this
+          {t("rec.contactTitle")}
         </h2>
         <ContactForm personId={person.id} />
       </section>
@@ -249,11 +246,10 @@ export default async function PersonPage({
       {isOwner && (
         <section className="rounded-2xl border border-rose-300 bg-surface p-5 shadow-sm dark:border-rose-900/70">
           <h2 className="mb-2 font-display text-lg font-semibold">
-            Manage your record
+            {t("rec.manageTitle")}
           </h2>
           <p className="mb-3 text-sm text-muted">
-            You submitted this record from this device. You can remove it from
-            public view (this is reversible by a moderator).
+            {t("rec.manageBody")}
           </p>
           <RemoveRecordForm personId={person.id} />
         </section>

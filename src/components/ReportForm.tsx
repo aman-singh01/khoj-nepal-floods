@@ -22,6 +22,7 @@ export function ReportForm({
   const [state, action] = useActionState(submitPerson, initial);
   const [type, setType] = useState<"seeking" | "info">(defaultType);
   const { t } = useT();
+  const v = state.values ?? {};
   const err = Object.fromEntries(
     Object.entries(state.errors ?? {}).map(([k, v]) => [k, translateServerMessage(t, v) ?? v]),
   );
@@ -71,7 +72,7 @@ export function ReportForm({
           <input
             id="fullName"
             name="fullName"
-            defaultValue={defaultName}
+            defaultValue={v.fullName ?? defaultName}
             required
             className={inputClass}
           />
@@ -81,7 +82,7 @@ export function ReportForm({
           name="alsoKnownAs"
           error={err.alsoKnownAs}
         >
-          <input id="alsoKnownAs" name="alsoKnownAs" className={inputClass} />
+          <input id="alsoKnownAs" name="alsoKnownAs" defaultValue={v.alsoKnownAs} className={inputClass} />
         </Field>
 
         <Field label={t("form.age")} name="ageYears" error={err.ageYears}>
@@ -92,15 +93,16 @@ export function ReportForm({
               type="number"
               min={0}
               max={130}
+              defaultValue={v.ageYears}
               className={inputClass}
             />
             <label className="flex shrink-0 items-center gap-1 text-sm text-muted">
-              <input type="checkbox" name="ageIsApprox" value="on" /> {t("form.approx")}
+              <input type="checkbox" name="ageIsApprox" value="on" defaultChecked={v.ageIsApprox === "on"} /> {t("form.approx")}
             </label>
           </div>
         </Field>
         <Field label={t("form.sex")} name="sex" error={err.sex}>
-          <select id="sex" name="sex" defaultValue="unknown" className={inputClass}>
+          <select id="sex" name="sex" defaultValue={v.sex ?? "unknown"} className={inputClass}>
             {SEXES.map((s) => (
               <option key={s} value={s}>
                 {t(`sexOpt.${s}` as never)}
@@ -113,6 +115,7 @@ export function ReportForm({
           <input
             id="nationality"
             name="nationality"
+            defaultValue={v.nationality}
             placeholder={t("form.nationalityExample")}
             className={inputClass}
           />
@@ -122,7 +125,7 @@ export function ReportForm({
           name="homeLocation"
           error={err.homeLocation}
         >
-          <input id="homeLocation" name="homeLocation" className={inputClass} />
+          <input id="homeLocation" name="homeLocation" defaultValue={v.homeLocation} className={inputClass} />
         </Field>
 
         <Field
@@ -133,6 +136,7 @@ export function ReportForm({
           <input
             id="lastSeenLocation"
             name="lastSeenLocation"
+            defaultValue={v.lastSeenLocation}
             placeholder={t("form.lastSeenPlaceExample")}
             className={inputClass}
           />
@@ -141,6 +145,7 @@ export function ReportForm({
           <input
             id="lastSeenAt"
             name="lastSeenAt"
+            defaultValue={v.lastSeenAt}
             type="date"
             className={inputClass}
           />
@@ -154,7 +159,7 @@ export function ReportForm({
           error={err.status}
           hint={t("form.whatKnowHint")}
         >
-          <select id="status" name="status" defaultValue="seen_alive" className={inputClass}>
+          <select id="status" name="status" defaultValue={v.status ?? "seen_alive"} className={inputClass}>
             {STATUSES.filter((s) => s !== "missing").map((s) => (
               <option key={s} value={s}>
                 {t(`status.${s}` as never)}
@@ -174,6 +179,7 @@ export function ReportForm({
           id="description"
           name="description"
           rows={4}
+          defaultValue={v.description}
           className={inputClass}
         />
       </Field>
@@ -204,6 +210,7 @@ export function ReportForm({
           <input
             id="authorName"
             name="authorName"
+            defaultValue={v.authorName}
             required
             className={inputClass}
           />
@@ -216,6 +223,7 @@ export function ReportForm({
           <input
             id="authorRelation"
             name="authorRelation"
+            defaultValue={v.authorRelation}
             placeholder={t("form.relationshipExample")}
             className={inputClass}
           />
@@ -224,12 +232,13 @@ export function ReportForm({
           <input
             id="authorEmail"
             name="authorEmail"
+            defaultValue={v.authorEmail}
             type="email"
             className={inputClass}
           />
         </Field>
         <Field label={t("form.yourPhone")} name="authorPhone" error={err.authorPhone}>
-          <input id="authorPhone" name="authorPhone" className={inputClass} />
+          <input id="authorPhone" name="authorPhone" defaultValue={v.authorPhone} className={inputClass} />
         </Field>
       </fieldset>
 
@@ -243,7 +252,7 @@ export function ReportForm({
 
       <Field label="" name="consent" error={err.consent}>
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="consent" value="on" className="mt-1" />
+          <input type="checkbox" name="consent" value="on" defaultChecked={v.consent === "on"} className="mt-1" />
           <span>
             {t("form.consent")}
           </span>

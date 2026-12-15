@@ -3,28 +3,24 @@ import {
   type OfficialSource,
 } from "@/config/official-sources";
 
-const COUNTRY_LABEL: Record<string, string> = {
-  np: "Nepal",
-  in: "India",
-  us: "United States",
-  intl: "International",
-};
+import { getT } from "@/i18n/server";
+import type { TFunction } from "@/i18n/translate";
 
-function SourceRow({ s }: { s: OfficialSource }) {
+function SourceRow({ s, t }: { s: OfficialSource; t: TFunction }) {
   return (
     <li className="rounded-xl border border-border bg-surface p-3.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{s.name}</span>
         <span className="badge bg-slate-100 text-slate-600 ring-slate-500/15 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-400/15">
-          {COUNTRY_LABEL[s.country]}
+          {t(`country.${s.country}` as never)}
         </span>
         {s.verified ? (
           <span className="badge bg-emerald-50 text-emerald-800 ring-emerald-600/20 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-400/20">
-            verified {s.verifiedOn}
+            {t("official.verifiedOn", { date: s.verifiedOn ?? "" })}
           </span>
         ) : (
           <span className="badge bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-400/20">
-            unverified
+            {t("card.unverified")}
           </span>
         )}
       </div>
@@ -55,7 +51,7 @@ function SourceRow({ s }: { s: OfficialSource }) {
               rel="noopener noreferrer"
               className="font-medium text-accent-strong underline underline-offset-2"
             >
-              Open portal ↗
+              {t("official.openPortal")}
             </a>
           </p>
         )}
@@ -68,13 +64,14 @@ function SourceRow({ s }: { s: OfficialSource }) {
  * Compact panel for a record page: the official bodies relevant to this
  * person's nationality, plus services open to any nationality.
  */
-export function OfficialResources({
+export async function OfficialResources({
   nationality,
   className = "",
 }: {
   nationality?: string | null;
   className?: string;
 }) {
+  const { t } = await getT();
   const sources = sourcesForCountry(nationality);
   if (sources.length === 0) return null;
 
@@ -83,22 +80,20 @@ export function OfficialResources({
       className={`rounded-2xl border border-border bg-surface-2/50 p-5 ${className}`}
     >
       <h2 className="font-display text-lg font-semibold">
-        Also contact an official service
+        {t("resources.title")}
       </h2>
       <p className="mt-1 text-sm text-muted">
-        Khoj is volunteer-run. For official tracing, register this person with — or
-        check — the services below.
+        {t("resources.body")}{" "}
         {nationality
-          ? ` Shown for nationality: ${nationality}.`
-          : " Add a nationality to the record to narrow this list."}
+          ? t("resources.shownFor", { nationality })
+          : t("resources.addNationality")}
       </p>
       <ul className="mt-3 space-y-2">
         {sources.map((s) => (
-          <SourceRow key={s.id} s={s} />
+          <SourceRow key={s.id} s={s} t={t} />
         ))}
       </ul>
     </section>
   );
 }
 
-export { COUNTRY_LABEL };

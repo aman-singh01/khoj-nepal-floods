@@ -52,6 +52,8 @@ export async function submitPerson(
       ok: false,
       message: "Please check the highlighted fields.",
       errors: fieldErrors(parsed.error),
+      // Echo what was typed so the form can refill itself (React clears a form after its action).
+      values: formToObject(formData),
     };
   }
 
@@ -104,6 +106,8 @@ export async function submitNote(
       ok: false,
       message: "Please check the highlighted fields.",
       errors: fieldErrors(parsed.error),
+      // Echo what was typed so the form can refill itself (React clears a form after its action).
+      values: formToObject(formData),
     };
   }
 
@@ -164,6 +168,8 @@ export async function submitContact(
       ok: false,
       message: "Please check the highlighted fields.",
       errors: fieldErrors(parsed.error),
+      // Echo what was typed so the form can refill itself (React clears a form after its action).
+      values: formToObject(formData),
     };
   }
 
