@@ -82,7 +82,11 @@ export const personInput = z.object({
   authorPhone: optionalText(40),
   consent: z.preprocess(
     (v) => v === "on" || v === "true" || v === "1" || v === true,
-    z.literal(true, { message: "You must confirm consent before publishing." }),
+    // Zod ignores a custom message on z.literal after preprocess, so state it with refine.
+    z
+      .boolean()
+      .refine((v) => v === true, { message: "You must confirm consent before publishing." })
+      .transform((v) => v as true),
   ),
 });
 

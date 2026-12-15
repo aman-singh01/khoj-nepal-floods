@@ -17,10 +17,12 @@ import {
   type Stats,
 } from "@/lib/repo";
 import { refreshUpdatesIfStale } from "@/lib/updates";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
+  const { t } = await getT();
   let data:
     | {
         recent: PublicPerson[];
@@ -55,15 +57,13 @@ export default async function HomePage() {
         <div className="relative mx-auto max-w-3xl">
           <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-3 py-1 text-xs font-medium text-muted backdrop-blur">
             <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
-            Nepal floods · family reconnection
+            {t("home.pill")}
           </p>
           <h1 className="text-balance font-display text-3xl font-semibold leading-tight sm:text-[2.6rem]">
-            Find someone missing in the Nepal floods
+            {t("home.h1")}
           </h1>
           <p className="mt-3 max-w-2xl text-pretty text-muted sm:text-lg">
-            Search by name — any spelling works. If you can&apos;t find the person,
-            add a record so others who have information can reach you. Anyone who
-            has seen someone can post that too.
+            {t("home.lead")}
           </p>
 
           <div className="mt-6">
@@ -72,17 +72,17 @@ export default async function HomePage() {
 
           <div className="mt-4 flex flex-wrap gap-3">
             <Link href="/report?type=seeking" className="btn-primary">
-              Report a missing person
+              {t("home.reportMissing")}
             </Link>
             <Link href="/report?type=info" className="btn-secondary">
-              I have information about someone
+              {t("home.haveInfo")}
             </Link>
           </div>
 
           <p className="mt-5 text-sm text-muted">
             <strong className="text-text">{EVENT.name}</strong>, {EVENT.date}.{" "}
             <Link href="/official" className="text-accent-strong underline underline-offset-2">
-              Official helplines &amp; portals →
+              {t("home.helplines")}
             </Link>
           </p>
         </div>
@@ -92,24 +92,22 @@ export default async function HomePage() {
 
       {data && (
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="People being sought" value={data.counts.seeking} icon="search" />
-          <Stat label="Reported safe or seen" value={data.counts.reunited} icon="check" />
-          <Stat label="Total records" value={data.counts.totalRecords} icon="stack" />
-          <Stat label="Updated in 24h" value={data.counts.updatedToday} icon="clock" />
+          <Stat label={t("home.statSeeking")} value={data.counts.seeking} icon="search" />
+          <Stat label={t("home.statSafe")} value={data.counts.reunited} icon="check" />
+          <Stat label={t("home.statTotal")} value={data.counts.totalRecords} icon="stack" />
+          <Stat label={t("home.statToday")} value={data.counts.updatedToday} icon="clock" />
         </section>
       )}
 
-      <Callout tone="warn" title="Beware of scams">
-        No genuine volunteer or official will ask you to pay a fee to release or
-        reunite a relative. Never send money. Report any record that asks for
-        payment using the “Report this record” link on its page.
+      <Callout tone="warn" title={t("home.scamTitle")}>
+        {t("home.scamBody")}
       </Callout>
 
       {data && data.updates.length > 0 && (
         <section className="space-y-4">
           <div className="flex items-baseline justify-between border-b border-border pb-2">
             <div className="flex items-baseline gap-3">
-              <h2 className="font-display text-lg font-semibold">Latest updates</h2>
+              <h2 className="font-display text-lg font-semibold">{t("home.latest")}</h2>
               <LiveRefresh
                 key="/api/live/updates"
                 src="/api/live/updates"
@@ -120,7 +118,7 @@ export default async function HomePage() {
               href="/updates"
               className="text-sm font-medium text-accent-strong underline underline-offset-2"
             >
-              All updates
+              {t("home.allUpdates")}
             </Link>
           </div>
           <UpdateList updates={data.updates} grouped={false} />
@@ -131,7 +129,7 @@ export default async function HomePage() {
         <section className="space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2">
             <div className="flex items-baseline gap-3">
-              <h2 className="font-display text-lg font-semibold">Recently added</h2>
+              <h2 className="font-display text-lg font-semibold">{t("home.recent")}</h2>
               <LiveRefresh
                 key="/api/live/feed"
                 src="/api/live/feed"
@@ -142,7 +140,7 @@ export default async function HomePage() {
               href="/persons"
               className="text-sm font-medium text-accent-strong underline underline-offset-2"
             >
-              See all records
+              {t("home.seeAll")}
             </Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -155,11 +153,10 @@ export default async function HomePage() {
 
       {data && data.recent.length === 0 && (
         <p className="text-muted">
-          No records yet. Be the first to{" "}
+          {t("home.emptyLead")}{" "}
           <Link href="/report" className="text-accent-strong underline underline-offset-2">
-            add one
+            {t("home.emptyLink")}
           </Link>
-          .
         </p>
       )}
     </div>

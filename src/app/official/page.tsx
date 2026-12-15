@@ -4,25 +4,29 @@ import {
   EVENT,
   type OfficialSource,
 } from "@/config/official-sources";
-import { COUNTRY_LABEL } from "@/components/OfficialResources";
+import { getT } from "@/i18n/server";
+import type { TFunction } from "@/i18n/translate";
 import { Callout } from "@/components/Callout";
 
-export const metadata: Metadata = { title: "Official help" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("official.title") };
+}
 
 const ORDER: OfficialSource["country"][] = ["np", "in", "us", "intl"];
 
-function Card({ s }: { s: OfficialSource }) {
+function Card({ s, t }: { s: OfficialSource; t: TFunction }) {
   return (
     <li className="card p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium">{s.name}</h3>
         {s.verified ? (
           <span className="badge bg-emerald-50 text-emerald-800 ring-emerald-600/20 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-400/20">
-            verified {s.verifiedOn}
+            {t("official.verifiedOn", { date: s.verifiedOn ?? "" })}
           </span>
         ) : (
           <span className="badge bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-400/20">
-            unverified
+            {t("card.unverified")}
           </span>
         )}
       </div>
@@ -53,34 +57,35 @@ function Card({ s }: { s: OfficialSource }) {
               rel="noopener noreferrer"
               className="font-medium text-accent-strong underline underline-offset-2"
             >
-              Open ↗
+              {t("official.open")}
             </a>
           </p>
         )}
       </div>
       {s.notes && <p className="mt-2 text-xs text-muted">{s.notes}</p>}
       {s.verifiedBy && (
-        <p className="mt-1 text-[11px] text-muted">Checked against: {s.verifiedBy}</p>
+        <p className="mt-1 text-[11px] text-muted">{t("official.checkedAgainst", { source: s.verifiedBy })}</p>
       )}
     </li>
   );
 }
 
-export default function OfficialPage() {
+export default async function OfficialPage() {
+  const { t, locale } = await getT();
   const feeds = OFFICIAL_SOURCES.filter((s) => s.kind === "feed");
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <div>
-        <h1 className="font-display text-2xl font-semibold">Official help</h1>
+        <h1 className="font-display text-2xl font-semibold">{t("official.title")}</h1>
         <p className="mt-1 text-muted">
-          Government and Red Cross services for people affected by the {EVENT.name}.
-          Khoj is not run by any of them.
+          {t("official.lead", { event: EVENT.name })}
         </p>
+        {locale !== "en" && <p className="mt-1 text-sm text-muted">{t("official.engNote")}</p>}
       </div>
 
       <div className="rounded-2xl border border-border bg-surface-2/50 p-5">
-        <h2 className="font-display text-lg font-semibold">About this emergency</h2>
+        <h2 className="font-display text-lg font-semibold">{t("official.aboutTitle")}</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           <strong className="text-text">{EVENT.date}.</strong> {EVENT.summary}
         </p>
@@ -91,17 +96,13 @@ export default function OfficialPage() {
             rel="noopener noreferrer"
             className="font-medium text-accent-strong underline underline-offset-2"
           >
-            Official updates (Nepal MoFA) ↗
+            {t("official.updatesLink")}
           </a>
         </p>
       </div>
 
-      <Callout tone="warn" title="Verify before relying on this">
-        Entries are marked <strong>verified &lt;date&gt;</strong> when checked
-        against the source shown, or <strong>unverified</strong> otherwise. Crisis
-        helpline numbers still change and close — cross-check with the ministry or
-        mission&rsquo;s own announcement, and do not treat a community report as an
-        official confirmation.
+      <Callout tone="warn" title={t("official.verifyTitle")}>
+        {t("official.verifyBody")}
       </Callout>
 
       {ORDER.map((cc) => {
@@ -112,11 +113,11 @@ export default function OfficialPage() {
         return (
           <section key={cc} className="space-y-3">
             <h2 className="font-display text-xl font-semibold">
-              {COUNTRY_LABEL[cc]}
+              {t(`country.${cc}` as never)}
             </h2>
             <ul className="space-y-3">
               {items.map((s) => (
-                <Card key={s.id} s={s} />
+                <Card key={s.id} s={s} t={t} />
               ))}
             </ul>
           </section>
@@ -124,10 +125,9 @@ export default function OfficialPage() {
       })}
 
       <section className="space-y-3">
-        <h2 className="font-display text-xl font-semibold">Data feeds</h2>
+        <h2 className="font-display text-xl font-semibold">{t("official.feeds")}</h2>
         <p className="text-sm text-muted">
-          When a partner agency shares a verified list, the operator connects it
-          here and its records appear in Khoj marked as a verified source.
+          {t("official.feedsBody")}
         </p>
         <ul className="space-y-2">
           {feeds.map((s) => (
@@ -146,7 +146,7 @@ export default function OfficialPage() {
                     : "bg-slate-100 text-slate-600 ring-slate-500/15 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-400/15"
                 }`}
               >
-                {s.enabled ? "connected" : "not connected"}
+                {s.enabled ? t("official.connected") : t("official.notConnected")}
               </span>
             </li>
           ))}

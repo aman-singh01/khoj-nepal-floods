@@ -6,9 +6,13 @@ import { SetupNotice } from "@/components/SetupNotice";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { feedVersion, searchPersons, type PublicPerson } from "@/lib/repo";
 import { STATUSES, RECORD_TYPES } from "@/lib/validation";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Search records" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("persons.title") };
+}
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -22,6 +26,7 @@ export default async function PersonsPage({
   searchParams: Promise<SP>;
 }) {
   const sp = await searchParams;
+  const { t } = await getT();
   const q = one(sp.q)?.trim() || undefined;
   const statusRaw = one(sp.status);
   const status = STATUSES.includes(statusRaw as never)
@@ -49,7 +54,7 @@ export default async function PersonsPage({
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-2xl font-semibold">Search records</h1>
+      <h1 className="font-display text-2xl font-semibold">{t("persons.title")}</h1>
       <SearchForm defaults={{ q, status, nationality }} />
 
       {error ? <SetupNotice error={error} /> : null}
@@ -60,9 +65,11 @@ export default async function PersonsPage({
             <p className="text-sm text-muted">
               {hasQuery
                 ? results.length === 1
-                  ? "1 record matches your search"
-                  : `${results.length} records match your search`
-                : `Showing ${results.length} most recent record${results.length === 1 ? "" : "s"}`}
+                  ? t("persons.matchOne")
+                  : t("persons.matchMany", { n: results.length })
+                : results.length === 1
+                  ? t("persons.recentOne")
+                  : t("persons.recentMany", { n: results.length })}
             </p>
             <LiveRefresh
               key="/api/live/feed"
@@ -82,12 +89,12 @@ export default async function PersonsPage({
                   <path d="m17 17 4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                 </svg>
               </span>
-              <p className="text-muted">No matching records found.</p>
+              <p className="text-muted">{t("persons.none")}</p>
               <Link
                 href={`/report?type=seeking${q ? `&name=${encodeURIComponent(q)}` : ""}`}
                 className="btn-primary"
               >
-                Add a record for this person
+                {t("persons.addFor")}
               </Link>
             </div>
           )}

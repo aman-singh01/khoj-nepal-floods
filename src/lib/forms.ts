@@ -22,6 +22,8 @@ export interface ActionState {
   message?: string;
   /** field name -> first error */
   errors?: Record<string, string>;
+  /** the submitted text fields, returned on a validation error so the form can refill */
+  values?: Record<string, string>;
   /** set on success when we want the client to navigate */
   redirectTo?: string;
 }

@@ -27,6 +27,17 @@ test.describe.serial("main flows", () => {
     await expect(page.getByText(NAME).first()).toBeVisible();
   });
 
+  test("a validation error keeps what was typed and says what is wrong", async ({ page }) => {
+    await page.goto("/report");
+    await page.getByLabel("Full name").fill("Kept Name");
+    await page.getByLabel("Your name").fill("A Relative");
+    await page.getByLabel("Last seen location").fill("Trishuli camp");
+    await page.getByRole("button", { name: "Submit record" }).click(); // consent not ticked
+    await expect(page.getByText("You must confirm consent before publishing.")).toBeVisible();
+    await expect(page.getByLabel("Full name")).toHaveValue("Kept Name");
+    await expect(page.getByLabel("Last seen location")).toHaveValue("Trishuli camp");
+  });
+
   test("submitter contact details are never shown publicly", async ({ page }) => {
     await page.goto("/report");
     await page.getByLabel("Full name").fill(`Private Contact${Date.now() % 100000}`);
@@ -136,6 +147,59 @@ test.describe("accessibility (axe, WCAG 2.1 A and AA)", () => {
       await page.goto(path);
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
       expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+    });
+  }
+});
+
+test.describe("Nepali interface", () => {
+  async function useNepali(page: import("@playwright/test").Page) {
+    await page.goto("/");
+    await page.getByRole("button", { name: "नेपाली" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "ne");
+  }
+
+  test("the language switch changes the page and is remembered", async ({ page }) => {
+    await useNepali(page);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("नेपाल बाढीमा हराएका व्यक्ति खोज्नुहोस्");
+    await page.goto("/persons");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("रेकर्ड खोज्नुहोस्");
+    await expect(page.locator("html")).toHaveAttribute("lang", "ne");
+    await page.getByRole("button", { name: "English" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Search records");
+  });
+
+  test("a browser that asks for Nepali gets Nepali without clicking", async ({ browser }) => {
+    const ctx = await browser.newContext({ locale: "ne-NP", extraHTTPHeaders: { "Accept-Language": "ne-NP,ne;q=0.9" } });
+    const page = await ctx.newPage();
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "ne");
+    await ctx.close();
+  });
+
+  test("a record can be added in Nepali, and server messages are translated", async ({ page }) => {
+    await useNepali(page);
+    await page.goto("/report");
+    await page.getByLabel("पूरा नाम").fill("आरती श्रेष्ठ");
+    await page.getByLabel("तपाईंको नाम").fill("एक आफन्त");
+    await page.getByRole("button", { name: "रेकर्ड पठाउनुहोस्" }).click(); // consent not ticked
+    await expect(page.getByText("प्रकाशन गर्नुअघि सहमति पुष्टि गर्नुपर्छ।")).toBeVisible();
+    await page.getByRole("checkbox", { name: /वैध कारण/ }).check();
+    await page.getByRole("button", { name: "रेकर्ड पठाउनुहोस्" }).click();
+    await page.waitForURL(/\/persons\/.+created=1/);
+    await expect(page.getByText("रेकर्ड पठाइयो")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("आरती श्रेष्ठ");
+  });
+
+  for (const path of ["/", "/report", "/persons", "/about", "/official", "/updates"]) {
+    test(`${path} in Nepali: no accessibility violations and no policy errors`, async ({ page }) => {
+      const problems: string[] = [];
+      page.on("console", (m) => { if (/content security policy|refused to/i.test(m.text())) problems.push(m.text()); });
+      await useNepali(page);
+      await page.goto(path);
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+      expect(problems).toEqual([]);
     });
   }
 });

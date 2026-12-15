@@ -1,18 +1,20 @@
 import Link from "next/link";
+import { getT } from "@/i18n/server";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const { t } = await getT();
   return (
     <div className="mx-auto max-w-md space-y-4 py-16 text-center">
-      <h1 className="font-display text-3xl font-semibold">Not found</h1>
+      <h1 className="font-display text-3xl font-semibold">{t("notfound.title")}</h1>
       <p className="text-muted">
-        This record may have been removed, or the link is incorrect.
+        {t("notfound.body")}
       </p>
       <div className="flex justify-center gap-3 pt-2">
         <Link href="/persons" className="btn-primary">
-          Search records
+          {t("search.button")}
         </Link>
         <Link href="/" className="btn-secondary">
-          Home
+          {t("notfound.home")}
         </Link>
       </div>
     </div>

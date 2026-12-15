@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { getT } from "@/i18n/server";
 
-export function Footer() {
+export async function Footer() {
+  const { t } = await getT();
   return (
     <footer className="mt-20 border-t border-border bg-surface">
       <div className="mx-auto grid max-w-5xl gap-8 px-4 py-12 text-sm sm:grid-cols-3 sm:px-6">
@@ -15,22 +17,21 @@ export function Footer() {
             <span className="font-display font-semibold">Khoj</span>
           </div>
           <p className="text-muted">
-            A volunteer-run board for reconnecting families separated by the Nepal
-            floods. Not an official government or Red Cross service.
+            {t("footer.about")}
           </p>
         </div>
 
         <div>
-          <h2 className="mb-2 font-display text-sm font-semibold">Official tracing</h2>
+          <h2 className="mb-2 font-display text-sm font-semibold">{t("footer.tracing")}</h2>
           <p className="text-muted">
-            Government and Red Cross services are listed on the{" "}
+            {t("footer.tracing1")}{" "}
             <Link
               href="/official"
               className="font-medium text-accent-strong underline underline-offset-2"
             >
-              Official help
+              {t("nav.official")}
             </Link>{" "}
-            page, including the{" "}
+            {t("footer.tracing2")}{" "}
             <a
               className="underline underline-offset-2"
               href="https://familylinks.icrc.org/"
@@ -39,26 +40,26 @@ export function Footer() {
             >
               ICRC Restoring Family Links
             </a>{" "}
-            network. In an emergency, call local authorities.
+            {t("footer.tracing3")}
           </p>
         </div>
 
         <div>
-          <h2 className="mb-2 font-display text-sm font-semibold">On this site</h2>
+          <h2 className="mb-2 font-display text-sm font-semibold">{t("footer.onSite")}</h2>
           <ul className="flex flex-col gap-1.5 text-muted">
             <li>
               <Link href="/updates" className="underline underline-offset-2 hover:text-text">
-                Live updates
+                {t("footer.live")}
               </Link>
             </li>
             <li>
               <Link href="/official" className="underline underline-offset-2 hover:text-text">
-                Official help
+                {t("nav.official")}
               </Link>
             </li>
             <li>
               <Link href="/about" className="underline underline-offset-2 hover:text-text">
-                About &amp; safety
+                {t("footer.safety")}
               </Link>
             </li>
             <li>
@@ -66,7 +67,7 @@ export function Footer() {
                 href="/about#privacy"
                 className="underline underline-offset-2 hover:text-text"
               >
-                Privacy
+                {t("footer.privacy")}
               </Link>
             </li>
             <li>
@@ -74,7 +75,7 @@ export function Footer() {
                 href="/api/pfif"
                 className="underline underline-offset-2 hover:text-text"
               >
-                Data export (PFIF)
+                {t("footer.pfif")}
               </a>
             </li>
             <li>
@@ -82,7 +83,7 @@ export function Footer() {
                 href="/moderation"
                 className="underline underline-offset-2 hover:text-text"
               >
-                Moderator sign-in
+                {t("footer.mod")}
               </Link>
             </li>
           </ul>
