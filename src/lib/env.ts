@@ -1,12 +1,23 @@
+import { randomBytes } from "node:crypto";
+
 /** Small typed accessors for environment configuration. */
+
+// In production the development defaults below must never apply: a missing secret
+// fails closed (moderation disabled) or gets a random value, instead of falling back
+// to a value that is written in the README.
+const isProd = process.env.NODE_ENV === "production";
 
 export const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "http://localhost:3000";
 
-export const IP_HASH_SALT = process.env.IP_HASH_SALT || "dev-only-change-me";
+// Without a salt in production, use a random per-process one: IP hashes stay unlinkable
+// to real addresses (rate limiting then works per server instance only).
+export const IP_HASH_SALT =
+  process.env.IP_HASH_SALT || (isProd ? randomBytes(16).toString("hex") : "dev-only-change-me");
 
+// Empty in production when unset: tokenValid() then rejects everything.
 export const MODERATION_TOKEN =
-  process.env.MODERATION_TOKEN || "dev-moderator-token";
+  process.env.MODERATION_TOKEN || (isProd ? "" : "dev-moderator-token");
 
 export const RECORD_TTL_DAYS = Number(process.env.RECORD_TTL_DAYS || "180");
 
