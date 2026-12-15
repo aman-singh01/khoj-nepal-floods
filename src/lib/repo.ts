@@ -11,8 +11,8 @@ import {
   type Note,
   type SituationUpdate,
 } from "@/db/schema";
-import { normalizeName } from "./text";
-import { scoreName, tokenize, MATCH_THRESHOLD } from "./fuzzy";
+import { normalizeName, transliterateDevanagari, DEVANAGARI } from "./text";
+import { scoreName, candidateTerms, MATCH_THRESHOLD } from "./fuzzy";
 import { screenText, scrubContacts } from "./safety";
 import { RECORD_TTL_DAYS } from "./env";
 import type { PersonInput, NoteInput } from "./validation";
@@ -261,6 +261,16 @@ export interface SearchParams {
   limit?: number;
 }
 
+function matchScore(norm: string, latinNorm: string, candidate: string): number {
+  let best = scoreName(norm, candidate);
+  if (latinNorm) best = Math.max(best, scoreName(latinNorm, candidate));
+  if (DEVANAGARI.test(candidate)) {
+    const candLatin = normalizeName(transliterateDevanagari(candidate));
+    best = Math.max(best, scoreName(latinNorm || norm, candLatin));
+  }
+  return best;
+}
+
 export async function searchPersons(params: SearchParams): Promise<PublicPerson[]> {
   const db = await getDb();
   const limit = Math.min(params.limit ?? 60, 100);
@@ -285,19 +295,32 @@ export async function searchPersons(params: SearchParams): Promise<PublicPerson[
     return rows.map(toPublicPerson);
   }
 
-  // Name query: pull a broad candidate set with ILIKE, then rank in JS.
-  const likeTerms = [norm, ...tokenize(norm).filter((t) => t.length >= 3)];
+  // Name query: pull a candidate set with ILIKE, then rank in JS. The terms are the
+  // words plus their first/last 3 letters (so misspelt words still match). Rows are
+  // ordered by how many terms they match, then by recency, so that at tens of thousands
+  // of records the right person is not cut off by the row cap.
+  // A Devanagari query is also searched as its Latin transliteration, so that
+  // "आरती श्रेष्ठ" finds a record stored as "Aarati Shrestha".
+  const latinNorm = DEVANAGARI.test(norm) ? normalizeName(transliterateDevanagari(norm)) : "";
+  const terms = [...new Set([...candidateTerms(norm, true), ...(latinNorm ? candidateTerms(latinNorm, true) : [])])];
+  // name_normalized is already lower-case, so a plain substring test (strpos) is
+  // enough and is cheaper than ILIKE.
+  const has = (t: string) => sql`strpos(${persons.nameNormalized}, ${t}) > 0`;
   const nameFilter = or(
-    ...likeTerms.map((t) => ilike(persons.nameNormalized, `%${t}%`)),
+    ...terms.map((t) => has(t)),
     ilike(persons.fullName, `%${q}%`),
   )!;
+  const termsMatched = sql<number>`(${sql.join(
+    terms.map((t) => sql`(CASE WHEN strpos(${persons.nameNormalized}, ${t}) > 0 THEN 1 ELSE 0 END)`),
+    sql` + `,
+  )})`;
 
   let candidates = await db
     .select()
     .from(persons)
     .where(and(...filters, nameFilter))
-    .orderBy(desc(persons.createdAt))
-    .limit(600);
+    .orderBy(desc(termsMatched), desc(persons.createdAt))
+    .limit(1000);
 
   // Fallback for heavy typos that share no 3-gram token: rank recent records.
   if (candidates.length === 0) {
@@ -310,7 +333,7 @@ export async function searchPersons(params: SearchParams): Promise<PublicPerson[
   }
 
   const ranked = candidates
-    .map((p) => ({ p, score: scoreName(norm, p.nameNormalized) }))
+    .map((p) => ({ p, score: matchScore(norm, latinNorm, p.nameNormalized) }))
     .filter((r) => r.score >= MATCH_THRESHOLD)
     .sort(
       (a, b) =>
