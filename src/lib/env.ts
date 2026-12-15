@@ -15,9 +15,12 @@ export const SITE_URL =
 export const IP_HASH_SALT =
   process.env.IP_HASH_SALT || (isProd ? randomBytes(16).toString("hex") : "dev-only-change-me");
 
-// Empty in production when unset: tokenValid() then rejects everything.
-export const MODERATION_TOKEN =
-  process.env.MODERATION_TOKEN || (isProd ? "" : "dev-moderator-token");
+// Empty in production when unset: tokenValid() then rejects everything. Read at call time
+// by moderationToken() so a session can be bound to the token's current value.
+export function moderationToken(): string {
+  return process.env.MODERATION_TOKEN || (process.env.NODE_ENV === "production" ? "" : "dev-moderator-token");
+}
+export const MODERATION_TOKEN = moderationToken();
 
 export const RECORD_TTL_DAYS = Number(process.env.RECORD_TTL_DAYS || "180");
 

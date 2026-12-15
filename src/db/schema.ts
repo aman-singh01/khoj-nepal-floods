@@ -6,7 +6,9 @@ import {
   boolean,
   timestamp,
   index,
+  uniqueIndex,
   pgEnum,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -242,7 +244,79 @@ export const situationUpdates = pgTable(
   ],
 );
 
+// --- Moderator accounts ----------------------------------------------------
+
+export const moderatorRoleEnum = pgEnum("moderator_role", ["admin", "moderator"]);
+
+export const moderators = pgTable(
+  "moderators",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(), // stored lower-case
+    name: text("name"),
+    role: moderatorRoleEnum("role").notNull().default("moderator"),
+    active: boolean("active").notNull().default(true),
+    invitedBy: uuid("invited_by").references((): AnyPgColumn => moderators.id, {
+      onDelete: "set null",
+    }),
+    lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("moderators_email_idx").on(t.email)],
+);
+
+export const moderatorLoginTokens = pgTable(
+  "moderator_login_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    moderatorId: uuid("moderator_id")
+      .notNull()
+      .references(() => moderators.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    requestedIpHash: text("requested_ip_hash"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("login_tokens_hash_idx").on(t.tokenHash),
+    index("login_tokens_moderator_idx").on(t.moderatorId, t.createdAt),
+  ],
+);
+
+export const moderatorSessions = pgTable(
+  "moderator_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // null: a session opened with the shared MODERATION_TOKEN (break-glass).
+    moderatorId: uuid("moderator_id").references(() => moderators.id, {
+      onDelete: "cascade",
+    }),
+    tokenHash: text("token_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex("sessions_hash_idx").on(t.tokenHash)],
+);
+
+export const moderationActions = pgTable(
+  "moderation_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    actorId: uuid("actor_id").references(() => moderators.id, { onDelete: "set null" }),
+    actorLabel: text("actor_label").notNull(),
+    action: text("action").notNull(),
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    summary: text("summary"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("actions_created_idx").on(t.createdAt)],
+);
+
 export type Person = typeof persons.$inferSelect;
+export type Moderator = typeof moderators.$inferSelect;
+export type ModerationAction = typeof moderationActions.$inferSelect;
 export type NewPerson = typeof persons.$inferInsert;
 export type Note = typeof notes.$inferSelect;
 export type NewNote = typeof notes.$inferInsert;

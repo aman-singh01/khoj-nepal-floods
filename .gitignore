@@ -39,5 +39,6 @@ next-env.d.ts
 
 # end-to-end test database and reports
 .pglite-e2e/
+.e2e-mail/
 test-results/
 playwright-report/

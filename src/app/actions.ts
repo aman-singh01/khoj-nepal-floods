@@ -22,7 +22,6 @@ import {
 import { isBotSubmission } from "@/lib/safety";
 import { checkRateLimit } from "@/lib/ratelimit";
 import { storePhoto, PhotoError } from "@/lib/storage";
-import { MOD_COOKIE, tokenValid, isModerator } from "@/lib/moderation-auth";
 import * as repo from "@/lib/repo";
 
 const RATE_MSG =
@@ -205,72 +204,4 @@ export async function removeOwnPerson(
   revalidatePath("/");
   revalidatePath("/persons");
   return { ok: true, message: "Your record has been removed from public view." };
-}
-
-// --- Moderator -------------------------------------------------------------
-
-export async function moderatorLogin(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  const token = String(formData.get("token") ?? "");
-  if (!tokenValid(token)) {
-    return { ok: false, message: "Incorrect moderator token." };
-  }
-  const jar = await cookies();
-  jar.set(MOD_COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 8,
-  });
-  redirect("/moderation");
-}
-
-export async function moderatorLogout(): Promise<void> {
-  const jar = await cookies();
-  jar.delete(MOD_COOKIE);
-  redirect("/");
-}
-
-export async function moderate(formData: FormData): Promise<void> {
-  if (!(await isModerator())) return;
-
-  const op = String(formData.get("op") ?? "");
-  const id = String(formData.get("id") ?? "");
-  if (!id) return;
-
-  switch (op) {
-    case "person_publish":
-      await repo.setPersonModeration(id, "published");
-      break;
-    case "person_hide":
-      await repo.setPersonModeration(id, "hidden");
-      break;
-    case "note_publish":
-      await repo.setNoteModeration(id, "published");
-      break;
-    case "note_hide":
-      await repo.setNoteModeration(id, "hidden");
-      break;
-    case "report_resolve":
-      await repo.resolveReport(id);
-      break;
-    case "update_pin":
-      await repo.setUpdateFlags(id, { pinned: true, hidden: false });
-      break;
-    case "update_unpin":
-      await repo.setUpdateFlags(id, { pinned: false });
-      break;
-    case "update_hide":
-      await repo.setUpdateFlags(id, { hidden: true, pinned: false });
-      break;
-    case "update_show":
-      await repo.setUpdateFlags(id, { hidden: false });
-      break;
-  }
-
-  revalidatePath("/moderation");
-  revalidatePath("/updates");
-  revalidatePath("/");
 }

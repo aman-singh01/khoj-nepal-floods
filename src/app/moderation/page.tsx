@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { isModerator } from "@/lib/moderation-auth";
-import { moderate, moderatorLogout } from "@/app/actions";
+import { getModerator } from "@/lib/moderation-auth";
+import { tokenLoginAllowed } from "@/lib/moderators";
+import { moderate, moderatorLogout } from "./actions";
 import { moderationQueue, moderationVersion, moderationUpdates } from "@/lib/repo";
 import { ModLogin } from "@/components/ModLogin";
 import { LiveRefresh } from "@/components/LiveRefresh";
@@ -41,15 +42,17 @@ function OpButton({
 }
 
 export default async function ModerationPage() {
-  if (!(await isModerator())) {
+  const me = await getModerator();
+  if (!me) {
     return (
       <div className="max-w-lg space-y-4">
         <h1 className="font-display text-2xl font-semibold">Moderator sign-in</h1>
         <Callout tone="info">
           This area is for volunteers reviewing held records and abuse reports.
-          The token is configured by the site operator.
+          Sign in with the email address you were invited with; we email you a
+          one-time link.
         </Callout>
-        <ModLogin />
+        <ModLogin tokenLogin={await tokenLoginAllowed()} />
       </div>
     );
   }
@@ -72,11 +75,22 @@ export default async function ModerationPage() {
             initialVersion={version}
           />
         </div>
-        <form action={moderatorLogout}>
-          <button className="text-sm text-muted underline underline-offset-2 hover:text-text">
-            Sign out
-          </button>
-        </form>
+        <div className="flex items-center gap-4 text-sm">
+          <span className="text-muted">
+            Signed in as <strong className="text-text">{me.label}</strong>
+            {me.id && ` (${me.role})`}
+          </span>
+          {me.role === "admin" && (
+            <Link href="/moderation/team" className="underline underline-offset-2">
+              Team and activity
+            </Link>
+          )}
+          <form action={moderatorLogout}>
+            <button className="text-muted underline underline-offset-2 hover:text-text">
+              Sign out
+            </button>
+          </form>
+        </div>
       </div>
 
       <section className="space-y-3">

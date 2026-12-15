@@ -1,8 +1,56 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 
 // A unique name per run so the tests do not depend on what is already in the database.
 const NAME = `Aarati Shrestha${Date.now() % 100000}`;
+// A record that gets held for moderation; the moderator tests publish it.
+const HELD = `Held Record${Date.now() % 100000}`;
+
+// Moderator accounts. ADMIN is listed in ADMIN_EMAILS (playwright.config.ts); MOD is invited by ADMIN.
+const ADMIN = "admin@example.test";
+const MOD = "mod@example.test";
+
+// The server writes sign-in emails to this folder instead of sending them (MAIL_OUTBOX_DIR).
+const OUTBOX = path.resolve(".e2e-mail");
+
+async function mailsTo(address: string): Promise<{ to: string; text: string }[]> {
+  let files: string[] = [];
+  try {
+    files = (await readdir(OUTBOX)).filter((f) => f.endsWith(".json")).sort();
+  } catch {
+    return []; // nothing has been sent yet
+  }
+  const all = await Promise.all(files.map(async (f) => JSON.parse(await readFile(path.join(OUTBOX, f), "utf8"))));
+  return all.filter((m) => m.to === address);
+}
+
+/** Ask for a sign-in link for `email` and return the link from the email that arrives. */
+async function requestLink(page: Page, email: string): Promise<string> {
+  const before = (await mailsTo(email)).length;
+  await page.goto("/moderation");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByText(/sign-in link is on its way/)).toBeVisible();
+  await expect.poll(async () => (await mailsTo(email)).length, { timeout: 20_000 }).toBeGreaterThan(before);
+  const list = await mailsTo(email);
+  return list[list.length - 1]!.text.match(/https?:\/\/\S+/)![0];
+}
+
+/** The whole sign-in: ask, open the link, confirm. Leaves the page on the moderation queue. */
+async function signInAs(page: Page, email: string): Promise<string> {
+  const url = await requestLink(page, email);
+  await page.goto(url);
+  await page.getByRole("button", { name: "Sign in to moderation" }).click();
+  await expect(page.getByRole("heading", { name: "Moderation queue" })).toBeVisible();
+  return url;
+}
+
+async function axeViolations(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  return results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`);
+}
 
 test.describe.serial("main flows", () => {
   test("home page loads with a heading and a search box", async ({ page }) => {
@@ -53,7 +101,7 @@ test.describe.serial("main flows", () => {
   });
 
   test("a payment demand is held for moderation, not published", async ({ page }) => {
-    const held = `Held Record${Date.now() % 100000}`;
+    const held = HELD;
     await page.goto("/report");
     await page.getByLabel("Full name").fill(held);
     await page.getByLabel("Your name").fill("Scammer");
@@ -66,22 +114,123 @@ test.describe.serial("main flows", () => {
   });
 });
 
-test.describe("moderation", () => {
-  test("the moderator page asks for a token and rejects a wrong one", async ({ page }) => {
+test.describe.serial("moderator accounts", () => {
+  test("the sign-in page asks for an email and, while nobody has an account, offers the shared token", async ({ page }) => {
     await page.goto("/moderation");
     await expect(page.getByRole("heading", { name: /moderator sign-in/i })).toBeVisible();
-    await page.getByLabel(/token/i).fill("dev-moderator-token");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByLabel("Email address")).toBeVisible();
+    await expect(page.getByText("No account yet? Use the shared token")).toBeVisible();
+  });
+
+  test("a wrong shared token is refused", async ({ page }) => {
+    await page.goto("/moderation");
+    await page.getByText("No account yet? Use the shared token").click();
+    await page.getByLabel("Shared moderator token").fill("dev-moderator-token");
+    await page.getByRole("button", { name: "Sign in with the token" }).click();
     await expect(page.getByText("Incorrect moderator token.")).toBeVisible();
   });
 
-  test("the configured token signs in", async ({ page }) => {
+  test("an address that is not a moderator gets the same answer and no email", async ({ page }) => {
     await page.goto("/moderation");
-    await page.getByLabel(/token/i).fill("e2e-moderator-token");
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("heading", { name: /moderator sign-in/i })).toHaveCount(0);
+    await page.getByLabel("Email address").fill("stranger@example.test");
+    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await expect(page.getByText(/sign-in link is on its way/)).toBeVisible();
+    await page.waitForTimeout(1500); // mail is sent after the response; give it time to (not) arrive
+    expect(await mailsTo("stranger@example.test")).toHaveLength(0);
   });
 
+  test("the shared token signs in while no administrator has an account", async ({ page }) => {
+    await page.goto("/moderation");
+    await page.getByText("No account yet? Use the shared token").click();
+    await page.getByLabel("Shared moderator token").fill("e2e-moderator-token");
+    await page.getByRole("button", { name: "Sign in with the token" }).click();
+    await expect(page.getByRole("heading", { name: "Moderation queue" })).toBeVisible();
+    await expect(page.getByText("Signed in as")).toContainText("shared token");
+  });
+
+  test("an administrator signs in with an emailed link that works only once", async ({ page }) => {
+    const url = await signInAs(page, ADMIN);
+    await expect(page.getByText("Signed in as")).toContainText(`${ADMIN} (admin)`);
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.goto("/moderation");
+    await expect(page.getByRole("heading", { name: /moderator sign-in/i })).toBeVisible();
+
+    await page.goto(url); // the same link again
+    await expect(page.getByText("This link does not work")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in to moderation" })).toHaveCount(0);
+  });
+
+  test("once an administrator has signed in, the shared token is no longer offered", async ({ page }) => {
+    await page.goto("/moderation");
+    await expect(page.getByLabel("Email address")).toBeVisible();
+    await expect(page.getByText("No account yet? Use the shared token")).toHaveCount(0);
+  });
+
+  test("an administrator invites a moderator, publishes a held record, and the log shows who", async ({ page }) => {
+    await signInAs(page, ADMIN);
+
+    await page.getByRole("link", { name: "Team and activity" }).click();
+    await expect(page.getByRole("heading", { name: "Moderation team" })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+
+    await page.getByLabel("Email address").fill(MOD);
+    await page.getByRole("button", { name: "Invite" }).click();
+    await expect(page.getByText(`${MOD} can now sign in`)).toBeVisible();
+    await expect(page.getByRole("row", { name: new RegExp(MOD) })).toBeVisible();
+
+    await page.goto("/moderation");
+    const card = page.locator("div.rounded-lg", { has: page.getByRole("link", { name: HELD }) });
+    await card.getByRole("button", { name: "Publish" }).click();
+    await expect(page.getByRole("link", { name: HELD })).toHaveCount(0); // gone from the queue
+
+    await page.goto(`/persons?q=${encodeURIComponent(HELD)}`);
+    await expect(page.getByText(HELD).first()).toBeVisible(); // and now public
+
+    await page.goto("/moderation/team");
+    const published = page.getByRole("listitem").filter({ hasText: HELD });
+    await expect(published).toContainText(ADMIN);
+    await expect(published).toContainText("published a record");
+    await expect(page.getByRole("listitem").filter({ hasText: `invited: ${MOD}` })).toContainText(ADMIN);
+  });
+
+  test("a moderator can review the queue but cannot manage the team", async ({ page }) => {
+    await signInAs(page, MOD);
+    await expect(page.getByText("Signed in as")).toContainText(`${MOD} (moderator)`);
+    await expect(page.getByRole("link", { name: "Team and activity" })).toHaveCount(0);
+
+    await page.goto("/moderation/team");
+    await expect(page.getByText("Only administrators can manage the team.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Invite" })).toHaveCount(0);
+  });
+
+  test("deactivating a moderator signs them out at once and stops new links", async ({ browser }) => {
+    const adminPage = await (await browser.newContext()).newPage();
+    const modPage = await (await browser.newContext()).newPage();
+    await signInAs(adminPage, ADMIN);
+    await signInAs(modPage, MOD);
+
+    await adminPage.goto("/moderation/team");
+    const row = adminPage.getByRole("row", { name: new RegExp(MOD) });
+    await row.getByRole("button", { name: "Deactivate" }).click();
+    await expect(row).toContainText("deactivated");
+
+    await modPage.goto("/moderation"); // their session is gone
+    await expect(modPage.getByRole("heading", { name: /moderator sign-in/i })).toBeVisible();
+
+    const before = (await mailsTo(MOD)).length;
+    await modPage.getByLabel("Email address").fill(MOD);
+    await modPage.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await expect(modPage.getByText(/sign-in link is on its way/)).toBeVisible(); // same answer as for anyone
+    await modPage.waitForTimeout(1500);
+    expect((await mailsTo(MOD)).length).toBe(before); // but no link was made
+
+    await adminPage.context().close();
+    await modPage.context().close();
+  });
+});
+
+test.describe("machine endpoints", () => {
   test("the feed refresh and purge endpoints refuse anonymous callers", async ({ request }) => {
     expect((await request.post("/api/retention/purge")).status()).toBe(403);
     expect((await request.post("/api/updates/refresh")).status()).toBe(403);
@@ -109,7 +258,7 @@ test.describe("script policy (CSP)", () => {
     expect(a).not.toBe(b); // a fresh nonce each time
   });
 
-  for (const path of ["/", "/report", "/persons", "/about", "/moderation"]) {
+  for (const path of ["/", "/report", "/persons", "/about", "/moderation", "/moderation/verify?token=invalid"]) {
     test(`${path} runs its scripts with no policy violations`, async ({ page }) => {
       const problems: string[] = [];
       page.on("console", (m) => { if (/content security policy|refused to/i.test(m.text())) problems.push(m.text()); });
@@ -142,7 +291,7 @@ test.describe("script policy (CSP)", () => {
 });
 
 test.describe("accessibility (axe, WCAG 2.1 A and AA)", () => {
-  for (const path of ["/", "/report", "/persons", "/about", "/moderation"]) {
+  for (const path of ["/", "/report", "/persons", "/about", "/moderation", "/moderation/verify?token=invalid"]) {
     test(`no detectable violations on ${path}`, async ({ page }) => {
       await page.goto(path);
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
