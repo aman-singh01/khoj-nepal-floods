@@ -27,6 +27,7 @@ function person(over: Partial<Person> = {}): Person {
     recordType: "seeking",
     fullName: "Sita Gurung",
     nameNormalized: "sita gurung",
+    nameLatin: "sita gurung",
     alsoKnownAs: null,
     ageYears: 40,
     ageIsApprox: false,

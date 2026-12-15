@@ -7,6 +7,7 @@
  */
 import "./load-env";
 import { DDL } from "./ddl";
+import { nameKeys } from "../lib/text";
 
 async function main() {
   const url = process.env.DATABASE_URL?.trim();
@@ -18,6 +19,13 @@ async function main() {
       url && url.startsWith("pglite:") ? url.slice("pglite:".length) : "./.pglite";
     const pg = new PGlite(dir === "memory" ? undefined : dir);
     await pg.exec(DDL);
+    const todo = await pg.query<{ id: string; name_normalized: string }>(
+      "SELECT id, name_normalized FROM persons WHERE name_latin = '' AND name_normalized <> ''",
+    );
+    for (const r of todo.rows) {
+      await pg.query("UPDATE persons SET name_latin = $1 WHERE id = $2", [nameKeys(r.name_normalized).nameLatin, r.id]);
+    }
+    if (todo.rows.length) console.log(`Filled name_latin for ${todo.rows.length} records.`);
     await pg.close();
     console.log(`Schema applied to embedded PGlite (${dir}).`);
     return;
@@ -26,6 +34,12 @@ async function main() {
   const postgres = (await import("postgres")).default;
   const sql = postgres(url!, { max: 1 });
   await sql.unsafe(DDL);
+  const todo = await sql<{ id: string; name_normalized: string }[]>`
+    SELECT id, name_normalized FROM persons WHERE name_latin = '' AND name_normalized <> ''`;
+  for (const r of todo) {
+    await sql`UPDATE persons SET name_latin = ${nameKeys(r.name_normalized).nameLatin} WHERE id = ${r.id}`;
+  }
+  if (todo.length) console.log(`Filled name_latin for ${todo.length} records.`);
   await sql.end();
   console.log("Schema applied to Postgres.");
 }

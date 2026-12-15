@@ -63,6 +63,8 @@ export const persons = pgTable(
     fullName: text("full_name").notNull(),
     // Diacritic-folded, lowercased copy of fullName for trigram search.
     nameNormalized: text("name_normalized").notNull().default(""),
+    // Latin-letter form of the name (transliterated when stored in Devanagari).
+    nameLatin: text("name_latin").notNull().default(""),
     alsoKnownAs: text("also_known_as"),
     ageYears: integer("age_years"),
     ageIsApprox: boolean("age_is_approx").notNull().default(false),
@@ -113,6 +115,7 @@ export const persons = pgTable(
   },
   (t) => [
     index("persons_name_idx").on(t.nameNormalized),
+    index("persons_name_latin_idx").on(t.nameLatin),
     index("persons_status_idx").on(t.status),
     index("persons_moderation_idx").on(t.moderationState),
     index("persons_created_idx").on(t.createdAt),

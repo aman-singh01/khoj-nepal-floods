@@ -11,7 +11,7 @@ import { writeFileSync } from "node:fs";
 import { getDb } from "@/db";
 import { persons } from "@/db/schema";
 import { searchPersons } from "@/lib/repo";
-import { normalizeName } from "@/lib/text";
+import { nameKeys, normalizeName } from "@/lib/text";
 import { scoreName, MATCH_THRESHOLD } from "@/lib/fuzzy";
 import { GIVEN, SURNAME, KINDS, HAND, DEVANAGARI, rng, makeQuery, vowelVariant, aspirationVariant, editVariant, type VariantKind } from "./names";
 
@@ -36,7 +36,7 @@ async function load(names: string[]) {
   for (let i = 0; i < names.length; i += 500) {
     await db.insert(persons).values(
       names.slice(i, i + 500).map((n) => ({
-        fullName: n, nameNormalized: normalizeName(n), editToken: "x", expiresAt: exp, moderationState: "published" as const,
+        fullName: n, ...nameKeys(n), editToken: "x", expiresAt: exp, moderationState: "published" as const,
       })),
     );
   }

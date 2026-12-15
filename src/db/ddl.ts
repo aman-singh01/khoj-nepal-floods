@@ -125,8 +125,12 @@ CREATE TABLE IF NOT EXISTS situation_updates (
 );
 
 ALTER TABLE persons ADD COLUMN IF NOT EXISTS feed_missing_since timestamptz;
+-- Latin-letter form of the name (transliterated if Devanagari). Filled by the app on write
+-- and by npm run db:migrate for rows created before this column existed.
+ALTER TABLE persons ADD COLUMN IF NOT EXISTS name_latin text NOT NULL DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS persons_name_idx ON persons (name_normalized);
+CREATE INDEX IF NOT EXISTS persons_name_latin_idx ON persons (name_latin);
 CREATE INDEX IF NOT EXISTS persons_source_idx ON persons (source);
 CREATE INDEX IF NOT EXISTS persons_status_idx ON persons (status);
 CREATE INDEX IF NOT EXISTS persons_moderation_idx ON persons (moderation_state);
