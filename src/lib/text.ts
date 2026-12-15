@@ -77,3 +77,16 @@ export function transliterateDevanagari(input: string): string {
   }
   return out;
 }
+
+/**
+ * The two search keys stored with every record: the normalized name as typed, and a
+ * Latin-letter form of it (the same text for Latin names; transliterated for Devanagari).
+ * Searching the Latin form lets one query find a name in either script.
+ */
+export function nameKeys(...parts: (string | null | undefined)[]): { nameNormalized: string; nameLatin: string } {
+  const nameNormalized = normalizeName(parts.filter(Boolean).join(" "));
+  const nameLatin = DEVANAGARI.test(nameNormalized)
+    ? normalizeName(transliterateDevanagari(nameNormalized))
+    : nameNormalized;
+  return { nameNormalized, nameLatin };
+}
