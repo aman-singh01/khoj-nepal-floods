@@ -26,6 +26,8 @@ Khoj's core claim is that a family can find a missing person even when the name 
 1. **Candidate step.** Candidates are now pulled with the first and last three letters of each word as well as the whole words, and ordered by how many terms they match (then recency), so the right person is not cut off by the row cap.
 2. **Matcher.** Words are folded to a spelling-independent key (`sh`/`s`, `ph`/`f`, `v`/`b`, `aa`/`a`, doubled letters ...), each typed word is paired with its best-matching word of the candidate, and the score is half the weakest pair plus half the average. One misspelt word still matches; a different person who only shares a first name does not.
 3. **Threshold.** The cut-off moved from 0.3 to 0.6, chosen from the threshold table below.
+4. **Devanagari.** A Devanagari query is also searched as its Latin transliteration, and Devanagari-stored names are compared in transliteration.
+5. **Cheaper candidate SQL.** `strpos` instead of `ILIKE` (names are stored lower-case): this cut the search time by about half.
 
 **After the change:**
 
@@ -36,6 +38,7 @@ Khoj's core claim is that a family can find a missing person even when the name 
 | 5,000 records, vowel / aspiration / one-letter / word-order misspellings: top 10 | not measured separately | 100% / 100% / 100% / 100% |
 | 20,000 records, correctly spelt name: top 10 | 36.7% | 100% |
 | 20,000 records, misspelt full names (vowel, aspiration, edit, swapped): top 10 | 17% to 57% by kind | 100% for each kind |
+| Devanagari query for a Latin-stored name (10 queries) | 0 of 10 | 10 of 10 |
 | Hand-written variants, 5,000 records: top 1 / top 10 | 89.0% / 97.2% | 94.5% / 100% |
 | Hand-written variants, 20,000 records: top 1 / top 10 | 84.4% / 89.0% | 94.5% / 100% |
 | Absent person, 5,000 records: results shown | 60 (always) | 3.7 on average; at least one result for 80% |
@@ -47,12 +50,136 @@ The rows labelled "all misspellings" in the full tables below include surname-on
 - **Synthetic data.** The misspellings are rule-generated and the matcher's spelling folding was designed with the same rules in mind, so the generated numbers are optimistic. The hand-written set is a check against that, but it is small and written by the same person. Real data from real searches is the missing test.
 - **Different people with almost the same name are indistinguishable.** In the 5,000-record run, 8% of absent-person queries still returned a person whose name scored 0.9 or more. A name alone cannot separate them; age, place and photo have to.
 - **Searching an absent person still shows something for most queries** (80% at 5,000 records, 99% at 20,000) because the pool of Nepali names is small and shared. The list is short (about 4 results at 5,000) rather than complete, so it is readable, but it is not a "no match" answer.
-- **Devanagari is not supported.** A Devanagari query for a name stored in Latin letters (or the other way round) found 0 of 10 before and after. The design record (0004) already lists this as a follow-up.
-- **Speed cost.** On the embedded in-memory Postgres on my laptop, a search took 43 ms (median) at 5,000 records and 204 ms at 20,000 before the change, and 200 ms and 444 ms after (`src/eval/latency.eval.ts`). A real Postgres server should be faster, but I did not measure one. Reducing the candidate cap did not recover the time and lost recall, so I kept the cap.
-- **Large databases need an index.** The candidate step is still a table scan with `ILIKE`. Past tens of thousands of records, add `pg_trgm` or an in-memory trigram index; I have not measured that.
+- **Devanagari works on a small test only.** After the change, 10 of 10 Devanagari queries found the Latin-stored name (before: 0 of 10). Ten names, the same ten I used to check the transliteration, written by me: this shows the idea works, not how well. A Latin query for a name stored in Devanagari is only found when the record is among the 500 most recent (there is no way to match Latin letters against Devanagari text in SQL without a transliterated column). The transliteration is rough (it drops the final inherent "a" and ignores some conjuncts); the matcher tolerates small differences, but unusual names may fail.
+- **Speed cost.** On the embedded in-memory Postgres on my laptop, a search took a median of 43 ms at 5,000 records and 204 ms at 20,000 before the change, and 96 ms and 184 ms after (`src/eval/latency.eval.ts`): slower at 5,000 records, no slower at 20,000. A real Postgres server should be faster, but I did not measure one. Lowering the candidate cap from 1,000 to 300 did not recover time and lost recall, so the cap stays.
+- **Large databases need an index.** The candidate step is still a table scan with `strpos`. Past tens of thousands of records, add `pg_trgm` or an in-memory trigram index; I have not measured that.
 - **Not measured:** a second similar data set, real misspellings from real families, Nepali-language names written in other scripts, concurrent load.
 
 ## Full results
+
+### 500 records, 1200 queries (150 per kind)
+
+**Search as deployed (`searchPersons`)**
+
+| Kind of misspelling | Queries | Top 1 | Top 5 | Top 10 | Not found | Mean results shown |
+|---|---|---|---|---|---|---|
+| exact | 150 | 100.0% | 100.0% | 100.0% | 0.0% | 1.8 |
+| vowel | 150 | 100.0% | 100.0% | 100.0% | 0.0% | 1.8 |
+| aspiration | 150 | 100.0% | 100.0% | 100.0% | 0.0% | 1.8 |
+| one-letter edit | 150 | 100.0% | 100.0% | 100.0% | 0.0% | 1.5 |
+| two changes per name | 150 | 97.3% | 98.7% | 98.7% | 1.3% | 1.6 |
+| surname only | 150 | 8.0% | 44.7% | 88.7% | 0.0% | 12.3 |
+| given name only | 150 | 30.7% | 68.0% | 94.7% | 0.0% | 10.8 |
+| order swapped | 150 | 100.0% | 100.0% | 100.0% | 0.0% | 1.7 |
+| **all misspellings (not "exact")** | 1050 | 76.6% | 87.3% | 97.4% | 0.2% | 4.5 |
+
+**Ranking only, over every record (no candidate step)**
+
+| Kind of misspelling | Queries | Top 1 | Top 5 | Top 10 | Not found | Mean results shown |
+|---|---|---|---|---|---|---|
+| exact | 150 | 100.0% | 100.0% | 100.0% | 0.0% | 1.9 |
+| vowel | 150 | 100.0% | 100.0% | 100.0% | 0.0% | 1.8 |
+| aspiration | 150 | 100.0% | 100.0% | 100.0% | 0.0% | 1.9 |
+| one-letter edit | 150 | 100.0% | 100.0% | 100.0% | 0.0% | 1.5 |
+| two changes per name | 150 | 97.3% | 98.7% | 98.7% | 1.3% | 1.6 |
+| surname only | 150 | 9.3% | 49.3% | 90.7% | 0.0% | 16.5 |
+| given name only | 150 | 32.0% | 68.0% | 96.0% | 0.0% | 13.3 |
+| order swapped | 150 | 100.0% | 100.0% | 100.0% | 0.0% | 1.8 |
+| **all misspellings (not "exact")** | 1050 | 77.0% | 88.0% | 97.9% | 0.2% | 5.5 |
+
+**Baseline: every typed word must appear inside the name**
+
+| Kind of misspelling | Queries | Top 1 | Top 5 | Top 10 | Not found | Mean results shown |
+|---|---|---|---|---|---|---|
+| exact | 150 | 97.3% | 100.0% | 100.0% | 0.0% | 1.1 |
+| vowel | 150 | 1.3% | 1.3% | 1.3% | 98.7% | 0.0 |
+| aspiration | 150 | 1.3% | 1.3% | 1.3% | 98.7% | 0.0 |
+| one-letter edit | 150 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0 |
+| two changes per name | 150 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0 |
+| surname only | 150 | 10.7% | 50.0% | 89.3% | 0.0% | 11.3 |
+| given name only | 150 | 29.3% | 64.7% | 94.0% | 0.0% | 8.1 |
+| order swapped | 150 | 100.0% | 100.0% | 100.0% | 0.0% | 1.1 |
+| **all misspellings (not "exact")** | 1050 | 20.4% | 31.0% | 40.9% | 56.8% | 2.9 |
+
+**Someone who is not in the database (299 queries):** the search shows at least one result for 48.8% of them (mean 0.8 results, at most 60 are shown). The best result scores 0.9 or more for 2.0%: a different person whose name is almost identical.
+
+**Match threshold, ranking over every record** (current value 0.6):
+
+| Threshold | Found in top 10 | Mean results for a present person | Absent person: mean results | Absent person: shows at least one |
+|---|---|---|---|---|
+| 0.2 | 98.1% | 239.1 | 217.1 | 100.0% |
+| 0.3 | 98.1% | 114.2 | 80.2 | 100.0% |
+| 0.4 | 98.1% | 30.0 | 20.1 | 99.7% |
+| 0.5 | 98.1% | 11.1 | 4.8 | 86.6% |
+| 0.6 | 97.9% | 5.5 | 0.9 | 49.2% |
+| 0.7 | 97.1% | 3.8 | 0.2 | 19.4% |
+
+**Hand-written spelling variants of 34 common names (109 queries):** top 1 98.2%, top 5 100.0%, top 10 100.0%, not found 0.0%.
+
+**Devanagari query for a name stored in Latin letters (10 queries):** found 10.
+
+
+### 5,000 records, 600 queries (75 per kind)
+
+**Search as deployed (`searchPersons`)**
+
+| Kind of misspelling | Queries | Top 1 | Top 5 | Top 10 | Not found | Mean results shown |
+|---|---|---|---|---|---|---|
+| exact | 75 | 100.0% | 100.0% | 100.0% | 0.0% | 8.9 |
+| vowel | 75 | 100.0% | 100.0% | 100.0% | 0.0% | 7.7 |
+| aspiration | 75 | 100.0% | 100.0% | 100.0% | 0.0% | 8.0 |
+| one-letter edit | 75 | 98.7% | 100.0% | 100.0% | 0.0% | 5.7 |
+| two changes per name | 75 | 96.0% | 98.7% | 98.7% | 1.3% | 5.4 |
+| surname only | 75 | 0.0% | 9.3% | 13.3% | 45.3% | 60.0 |
+| given name only | 75 | 13.3% | 42.7% | 60.0% | 17.3% | 41.4 |
+| order swapped | 75 | 100.0% | 100.0% | 100.0% | 0.0% | 7.3 |
+| **all misspellings (not "exact")** | 525 | 72.6% | 78.7% | 81.7% | 9.1% | 19.4 |
+
+**Ranking only, over every record (no candidate step)**
+
+| Kind of misspelling | Queries | Top 1 | Top 5 | Top 10 | Not found | Mean results shown |
+|---|---|---|---|---|---|---|
+| exact | 75 | 100.0% | 100.0% | 100.0% | 0.0% | 9.2 |
+| vowel | 75 | 100.0% | 100.0% | 100.0% | 0.0% | 8.1 |
+| aspiration | 75 | 100.0% | 100.0% | 100.0% | 0.0% | 8.2 |
+| one-letter edit | 75 | 96.0% | 100.0% | 100.0% | 0.0% | 5.8 |
+| two changes per name | 75 | 100.0% | 100.0% | 100.0% | 0.0% | 6.3 |
+| surname only | 75 | 0.0% | 2.7% | 13.3% | 0.0% | 157.5 |
+| given name only | 75 | 18.7% | 50.7% | 62.7% | 0.0% | 117.0 |
+| order swapped | 75 | 100.0% | 100.0% | 100.0% | 0.0% | 7.5 |
+| **all misspellings (not "exact")** | 525 | 73.5% | 79.0% | 82.3% | 0.0% | 44.4 |
+
+**Baseline: every typed word must appear inside the name**
+
+| Kind of misspelling | Queries | Top 1 | Top 5 | Top 10 | Not found | Mean results shown |
+|---|---|---|---|---|---|---|
+| exact | 75 | 84.0% | 100.0% | 100.0% | 0.0% | 1.6 |
+| vowel | 75 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0 |
+| aspiration | 75 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0 |
+| one-letter edit | 75 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0 |
+| two changes per name | 75 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0 |
+| surname only | 75 | 0.0% | 5.3% | 14.7% | 0.0% | 109.1 |
+| given name only | 75 | 14.7% | 46.7% | 57.3% | 0.0% | 51.5 |
+| order swapped | 75 | 89.3% | 100.0% | 100.0% | 0.0% | 1.6 |
+| **all misspellings (not "exact")** | 525 | 14.9% | 21.7% | 24.6% | 57.1% | 23.2 |
+
+**Someone who is not in the database (300 queries):** the search shows at least one result for 79.7% of them (mean 3.7 results, at most 60 are shown). The best result scores 0.9 or more for 8.0%: a different person whose name is almost identical.
+
+**Match threshold, ranking over every record** (current value 0.6):
+
+| Threshold | Found in top 10 | Mean results for a present person | Absent person: mean results | Absent person: shows at least one |
+|---|---|---|---|---|
+| 0.2 | 82.3% | 2428.5 | 1754.0 | 100.0% |
+| 0.3 | 82.3% | 1162.1 | 570.9 | 100.0% |
+| 0.4 | 82.3% | 303.7 | 125.9 | 100.0% |
+| 0.5 | 82.3% | 100.9 | 23.8 | 100.0% |
+| 0.6 | 82.3% | 44.4 | 4.0 | 80.0% |
+| 0.7 | 81.9% | 25.6 | 0.8 | 29.7% |
+
+**Hand-written spelling variants of 34 common names (109 queries):** top 1 94.5%, top 5 100.0%, top 10 100.0%, not found 0.0%.
+
+**Devanagari query for a name stored in Latin letters (10 queries):** found 10.
+
 
 ### 20,000 records, 240 queries (30 per kind)
 
@@ -60,17 +187,17 @@ The rows labelled "all misspellings" in the full tables below include surname-on
 
 | Kind of misspelling | Queries | Top 1 | Top 5 | Top 10 | Not found | Mean results shown |
 |---|---|---|---|---|---|---|
-| exact | 30 | 36.7% | 36.7% | 36.7% | 63.3% | 60.0 |
-| vowel | 30 | 23.3% | 23.3% | 23.3% | 76.7% | 60.0 |
-| aspiration | 30 | 56.7% | 56.7% | 56.7% | 43.3% | 60.0 |
-| one-letter edit | 30 | 50.0% | 53.3% | 56.7% | 43.3% | 60.0 |
-| two changes per name | 30 | 13.3% | 13.3% | 16.7% | 83.3% | 25.5 |
-| surname only | 30 | 0.0% | 3.3% | 3.3% | 93.3% | 60.0 |
-| given name only | 30 | 3.3% | 13.3% | 16.7% | 80.0% | 60.0 |
-| order swapped | 30 | 16.7% | 20.0% | 23.3% | 76.7% | 60.0 |
-| **all misspellings (not "exact")** | 210 | 23.3% | 26.2% | 28.1% | 71.0% | 55.1 |
+| exact | 30 | 100.0% | 100.0% | 100.0% | 0.0% | 17.0 |
+| vowel | 30 | 100.0% | 100.0% | 100.0% | 0.0% | 17.3 |
+| aspiration | 30 | 100.0% | 100.0% | 100.0% | 0.0% | 18.8 |
+| one-letter edit | 30 | 100.0% | 100.0% | 100.0% | 0.0% | 10.9 |
+| two changes per name | 30 | 96.7% | 96.7% | 96.7% | 3.3% | 14.6 |
+| surname only | 30 | 0.0% | 3.3% | 3.3% | 86.7% | 60.0 |
+| given name only | 30 | 0.0% | 10.0% | 20.0% | 10.0% | 56.5 |
+| order swapped | 30 | 100.0% | 100.0% | 100.0% | 0.0% | 15.0 |
+| **all misspellings (not "exact")** | 210 | 71.0% | 72.9% | 74.3% | 14.3% | 27.6 |
 
-**Someone who is not in the database (300 queries):** the search shows at least one result for 100.0% of them (mean 60.0 results, at most 60 are shown).
+**Someone who is not in the database (300 queries):** the search shows at least one result for 99.3% of them (mean 12.2 results, at most 60 are shown).
 
-**Hand-written spelling variants (109 queries):** top 1 84.4%, top 10 89.0%, not found 11.0%.
+**Hand-written spelling variants (109 queries):** top 1 94.5%, top 10 100.0%, not found 0.0%.
 

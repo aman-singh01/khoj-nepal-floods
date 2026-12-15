@@ -45,6 +45,14 @@ describe("createPerson + search", () => {
     expect(hit.some((p) => p.fullName === "Aarati Shrestha")).toBe(true);
   });
 
+  it("finds a Latin-script record from a Devanagari query, and the reverse", async () => {
+    await createPerson(baseInput({ fullName: "Sunita Pokharel" }), ctx);
+    await createPerson(baseInput({ fullName: "रमेश पौडेल" }), ctx);
+
+    expect((await searchPersons({ q: "सुनिता पोखरेल" })).some((p) => p.fullName === "Sunita Pokharel")).toBe(true);
+    expect((await searchPersons({ q: "ramesh paudel" })).some((p) => p.fullName === "रमेश पौडेल")).toBe(true);
+  });
+
   it("omits submitter contact details from public results", async () => {
     const { id } = await createPerson(
       baseInput({ fullName: "Private Contact", authorEmail: "me@example.com" }),

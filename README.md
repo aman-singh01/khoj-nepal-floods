@@ -161,7 +161,7 @@ Running this as a real service would also need individual moderator accounts, a 
 
 ## Roadmap
 
-- Nepali UI with `next-intl`, and Devanagari/Latin transliteration in search
+- Nepali UI with `next-intl`; a stored transliteration column so Latin queries find Devanagari-stored names at any scale
 - Email or SMS alerts when a watched record gets a new sighting
 - Map of last-seen locations grouped by district
 - Outcomes dashboard: records over time, sources, and missing to safe progression
