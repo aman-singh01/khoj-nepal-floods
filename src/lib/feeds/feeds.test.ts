@@ -10,7 +10,7 @@ import {
   upsertImported,
 } from "@/lib/repo";
 import { getDb } from "@/db";
-import { persons as personsTable } from "@/db/schema";
+import { persons as personsTable, notes as notesTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import {
   OFFICIAL_SOURCES,
@@ -138,10 +138,11 @@ describe("ingestPayload", () => {
     expect(full?.person.nationality).toBe("India");
   });
 
-  it("is idempotent - a second run updates in place", async () => {
+  it("is idempotent - a second run changes nothing and says so", async () => {
     const r2 = await ingestPayload("np-nrcs", xml, "pfif");
     expect(r2.imported).toBe(0);
-    expect(r2.updated).toBe(1);
+    expect(r2.updated).toBe(0);
+    expect(r2.unchanged).toBe(1);
 
     const hits = await searchPersons({ q: "Imported Person" });
     expect(
@@ -296,5 +297,118 @@ describe("official-sources config", () => {
     expect(forIndia.some((s) => s.country === "intl")).toBe(true);
     expect(forIndia.some((s) => s.country === "np")).toBe(false);
     expect(forIndia.some((s) => s.kind === "feed")).toBe(false);
+  });
+});
+
+describe("re-importing records that have not changed", () => {
+  const SRC = "unchanged-test";
+  const rec = () => ({
+    externalId: "U-1",
+    recordType: "seeking" as const,
+    fullName: "Unchanged Person",
+    ageYears: 30,
+    lastSeenLocation: "Melamchi",
+    description: "green jacket",
+    lastSeenAt: new Date("2026-08-26T08:00:00Z"), // a fresh Date object each pull, like a parsed feed
+    status: "missing" as const,
+  });
+  const wait = () => new Promise((r) => setTimeout(r, 15));
+  async function row() {
+    const db = await getDb();
+    const [r] = await db
+      .select()
+      .from(personsTable)
+      .where(eq(personsTable.pfifRecordId, `${SRC}:U-1`));
+    return r!;
+  }
+
+  it("a second identical pull is 'unchanged' and leaves updated_at alone", async () => {
+    expect(await upsertImported(rec(), SRC)).toBe("imported");
+    const first = await row();
+    await wait();
+    expect(await upsertImported(rec(), SRC)).toBe("unchanged");
+    expect((await row()).updatedAt.getTime()).toBe(first.updatedAt.getTime());
+  });
+
+  it("a changed field is an update and moves updated_at", async () => {
+    const before = await row();
+    await wait();
+    expect(await upsertImported({ ...rec(), description: "green jacket, red scarf" }, SRC)).toBe("updated");
+    const after = await row();
+    expect(after.description).toBe("green jacket, red scarf");
+    expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
+  });
+
+  it("a field cleared in the feed counts as a change too", async () => {
+    const withDesc = { ...rec(), description: "green jacket, red scarf" };
+    expect(await upsertImported(withDesc, SRC)).toBe("unchanged");
+    const { lastSeenAt: _gone, ...without } = withDesc;
+    void _gone;
+    expect(await upsertImported(without, SRC)).toBe("updated");
+    expect((await row()).lastSeenAt).toBeNull();
+  });
+
+  it("leaves a moderator's decision alone", async () => {
+    const db = await getDb();
+    await db.update(personsTable).set({ moderationState: "hidden" }).where(eq(personsTable.pfifRecordId, `${SRC}:U-1`));
+    const { lastSeenAt: _gone, ...current } = { ...rec(), description: "green jacket, red scarf" };
+    void _gone;
+    expect(await upsertImported(current, SRC)).toBe("unchanged");
+    expect((await row()).moderationState).toBe("hidden");
+  });
+
+  it("a record that came back after going missing counts as updated even if its content is the same", async () => {
+    const db = await getDb();
+    await db
+      .update(personsTable)
+      .set({ feedMissingSince: new Date(Date.now() - 3_600_000) })
+      .where(eq(personsTable.pfifRecordId, `${SRC}:U-1`));
+    const { lastSeenAt: _gone, ...current } = { ...rec(), description: "green jacket, red scarf" };
+    void _gone;
+    expect(await upsertImported(current, SRC)).toBe("updated");
+    expect((await row()).feedMissingSince).toBeNull();
+  });
+
+  describe("sightings", () => {
+    const withNote = (text: string, extra: Record<string, unknown> = {}) => ({
+      ...rec(),
+      externalId: "U-2",
+      fullName: "Sighting Person",
+      notes: [{ externalId: "N-1", text, ...extra }],
+    });
+    async function personRow() {
+      const db = await getDb();
+      const [r] = await db.select().from(personsTable).where(eq(personsTable.pfifRecordId, `${SRC}:U-2`));
+      return r!;
+    }
+
+    it("the same sighting again changes nothing", async () => {
+      expect(await upsertImported(withNote("seen at the camp"), SRC)).toBe("imported");
+      const first = await personRow();
+      await wait();
+      expect(await upsertImported(withNote("seen at the camp"), SRC)).toBe("unchanged");
+      expect((await personRow()).updatedAt.getTime()).toBe(first.updatedAt.getTime());
+    });
+
+    it("a new sighting on an unchanged record moves the record's updated_at", async () => {
+      const first = await personRow();
+      await wait();
+      const both = withNote("seen at the camp");
+      both.notes.push({ externalId: "N-2", text: "moved to the hospital" });
+      expect(await upsertImported(both, SRC)).toBe("updated");
+      expect((await personRow()).updatedAt.getTime()).toBeGreaterThan(first.updatedAt.getTime());
+      const db = await getDb();
+      const stored = await db.select().from(notesTable).where(eq(notesTable.personId, first.id));
+      expect(stored.map((n) => n.text).sort()).toEqual(["moved to the hospital", "seen at the camp"]);
+    });
+
+    it("an edited sighting counts as an update", async () => {
+      const first = await personRow();
+      await wait();
+      const edited = withNote("seen at the camp, injured");
+      edited.notes.push({ externalId: "N-2", text: "moved to the hospital" });
+      expect(await upsertImported(edited, SRC)).toBe("updated");
+      expect((await personRow()).updatedAt.getTime()).toBeGreaterThan(first.updatedAt.getTime());
+    });
   });
 });

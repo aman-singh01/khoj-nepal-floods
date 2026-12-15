@@ -36,6 +36,9 @@ export interface IngestResult {
   sourceId: string;
   imported: number;
   updated: number;
+  /** records already stored exactly as the feed has them; left untouched */
+  unchanged: number;
+  /** records that could not be stored (see `errors`) */
   skipped: number;
   /** records that dropped out of the feed and started their grace period */
   reconcileGrace: number;

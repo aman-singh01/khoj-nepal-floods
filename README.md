@@ -3,7 +3,7 @@
 [![Live](https://img.shields.io/badge/live-khoj--nepal--floods.vercel.app-2dd4bf)](https://khoj-nepal-floods.vercel.app)
 [![CI](https://github.com/aman-singh01/khoj-nepal-floods/actions/workflows/ci.yml/badge.svg)](https://github.com/aman-singh01/khoj-nepal-floods/actions/workflows/ci.yml)
 ![Next.js 15](https://img.shields.io/badge/Next.js-15-black)
-![Tests](https://img.shields.io/badge/tests-141%20unit%20%2B%2040%20e2e-2dd4bf)
+![Tests](https://img.shields.io/badge/tests-174%20unit%20%2B%2040%20e2e-2dd4bf)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 Khoj (Nepali for "search") helps families find people separated by the August 2026 Bhotekoshi-Trishuli glacial flood. Users can report a missing person, post a sighting or status update, and search records by name in any spelling. It also lists official helplines and live news for the event, and exchanges records with other registries using the PFIF standard.

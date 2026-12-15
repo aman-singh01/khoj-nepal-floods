@@ -10,26 +10,34 @@
 import "@/db/load-env";
 import { enabledFeeds } from "@/config/official-sources";
 import { ingestFeed } from "@/lib/feeds";
+import { feedPullFailed } from "@/lib/pull-health";
 
-async function main() {
+/** Returns false when any feed pull did not do its job, so the process (and a scheduled run) fails. */
+async function main(): Promise<boolean> {
   const feeds = enabledFeeds();
   if (feeds.length === 0) {
     console.log("No enabled feeds. Configure one in src/config/official-sources.ts.");
-    return;
+    return true;
   }
+  let ok = true;
   for (const feed of feeds) {
     process.stdout.write(`Pulling ${feed.id} (${feed.name}) … `);
     const r = await ingestFeed(feed);
     console.log(
-      `imported ${r.imported}, updated ${r.updated}, skipped ${r.skipped}, ` +
-        `flagged-missing ${r.reconcileGrace}, held-for-review ${r.reconcileHeld}` +
-        (r.errors.length ? `, errors: ${r.errors.slice(0, 3).join("; ")}` : ""),
+      `imported ${r.imported}, updated ${r.updated}, unchanged ${r.unchanged}, ` +
+        `failed ${r.skipped}, flagged-missing ${r.reconcileGrace}, held-for-review ${r.reconcileHeld}` +
+        (r.errors.length ? `, errors (${r.errors.length}): ${r.errors.slice(0, 3).join("; ")}` : ""),
     );
+    if (feedPullFailed(r)) {
+      console.error(`FAILED: ${feed.id} could not be stored. See the errors above.`);
+      ok = false;
+    }
   }
+  return ok;
 }
 
 main()
-  .then(() => process.exit(0))
+  .then((ok) => process.exit(ok ? 0 : 1))
   .catch((err) => {
     console.error(err);
     process.exit(1);

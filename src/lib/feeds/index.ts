@@ -86,6 +86,7 @@ export async function ingestPayload(
     sourceId,
     imported: 0,
     updated: 0,
+    unchanged: 0,
     skipped: 0,
     reconcileGrace: 0,
     reconcileHeld: 0,
@@ -105,7 +106,8 @@ export async function ingestPayload(
     try {
       const outcome = await upsertImported(rec, sourceId);
       if (outcome === "imported") result.imported++;
-      else result.updated++;
+      else if (outcome === "updated") result.updated++;
+      else result.unchanged++;
     } catch (e) {
       result.skipped++;
       result.errors.push(`${rec.fullName}: ${(e as Error).message}`);
@@ -130,6 +132,7 @@ const emptyResult = (sourceId: string, error: string): IngestResult => ({
   sourceId,
   imported: 0,
   updated: 0,
+  unchanged: 0,
   skipped: 0,
   reconcileGrace: 0,
   reconcileHeld: 0,
