@@ -110,6 +110,10 @@ Each decision has a short ADR in [`docs/decisions/`](docs/decisions/).
 | 6 | [Grace period for feed changes](docs/decisions/0006-feed-reconciliation.md) | A human confirms removals, and a broken feed can't delete records. |
 | 7 | [Measured name matching](docs/decisions/0007-measured-name-matching.md) | Folding, candidate ordering and threshold chosen from a measurement ([results](docs/MATCHING_EVAL.md)). |
 
+## Languages
+
+English and Nepali (नेपाली), chosen with the buttons in the top bar. The Nepali text is a first draft awaiting native-speaker review: see [docs/I18N.md](docs/I18N.md) for how it works, what is and is not translated, and what to check.
+
 ## Security and privacy
 
 What is stored, what protects it, what does not yet, and a pre-deploy checklist: [SECURITY.md](SECURITY.md). Tests: `npm test` (unit) and `npm run test:e2e` (browser: flows, headers, axe accessibility scan; uses installed Chrome).
@@ -165,7 +169,6 @@ Running this as a real service would also need individual moderator accounts, a 
 
 ## Roadmap
 
-- Nepali UI with `next-intl`
 - Email or SMS alerts when a watched record gets a new sighting
 - Map of last-seen locations grouped by district
 - Outcomes dashboard: records over time, sources, and missing to safe progression
