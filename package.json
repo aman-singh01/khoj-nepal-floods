@@ -19,7 +19,8 @@
     "shots": "node scripts/shots.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "eval:matching": "vitest run --config vitest.eval.config.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.2.17",

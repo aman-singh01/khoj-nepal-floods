@@ -1,6 +1,6 @@
 # 0004 — Fuzzy name matching in the application, not the database
 
-**Status:** Accepted
+**Status:** Accepted; the ranking and candidate details were revised after measurement, see [0007](0007-measured-name-matching.md)
 
 ## Context
 
