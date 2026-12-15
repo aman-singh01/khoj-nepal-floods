@@ -19,3 +19,12 @@ export function makeT(locale: Locale): TFunction {
 export function messagesFor(locale: Locale): Record<MessageKey, string> {
   return DICTS[locale];
 }
+
+import { SERVER_MESSAGE_KEYS } from "./server-messages";
+
+/** Translate a known server sentence; unknown text is returned unchanged. */
+export function translateServerMessage(t: TFunction, text: string | undefined): string | undefined {
+  if (!text) return text;
+  const key = SERVER_MESSAGE_KEYS[text];
+  return key ? t(key) : text;
+}
