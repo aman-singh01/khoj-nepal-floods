@@ -3,8 +3,10 @@ import type { CSSProperties } from "react";
 import type { PublicPerson } from "@/lib/repo";
 import { StatusBadge } from "./StatusBadge";
 import { avatarHue, personSummaryLine, relativeTime } from "@/lib/ui";
+import { getT } from "@/i18n/server";
 
-export function PersonCard({ person }: { person: PublicPerson }) {
+export async function PersonCard({ person }: { person: PublicPerson }) {
+  const { t, locale } = await getT();
   return (
     <Link
       href={`/persons/${person.id}`}
@@ -39,23 +41,23 @@ export function PersonCard({ person }: { person: PublicPerson }) {
           <StatusBadge status={person.status} />
           {person.importedFrom && !person.authorIsVerified && (
             <span className="badge bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-400/20">
-              unverified
+              {t("card.unverified")}
             </span>
           )}
         </div>
         {person.alsoKnownAs && (
-          <p className="truncate text-sm text-muted">also “{person.alsoKnownAs}”</p>
+          <p className="truncate text-sm text-muted">{t("card.alsoKnown", { name: person.alsoKnownAs })}</p>
         )}
         <p className="mt-0.5 line-clamp-2 text-sm text-muted">
-          {personSummaryLine(person) || "No further details provided"}
+          {personSummaryLine(person, t) || t("card.noDetails")}
         </p>
         <p className="mt-1.5 text-xs text-muted">
-          {person.recordType === "seeking" ? "Being sought" : "Information posted"}
-          {" · updated "}
-          {relativeTime(person.updatedAt)}
+          {person.recordType === "seeking" ? t("card.beingSought") : t("card.infoPosted")}
+          {" · "}
+          {t("card.updated", { time: relativeTime(person.updatedAt, locale) })}
           {person.importedFrom
-            ? ` · via ${person.importedFrom}`
-            : person.authorIsVerified && " · verified source"}
+            ? ` · ${t("card.via", { source: person.importedFrom })}`
+            : person.authorIsVerified && ` · ${t("card.verified")}`}
         </p>
       </div>
     </Link>

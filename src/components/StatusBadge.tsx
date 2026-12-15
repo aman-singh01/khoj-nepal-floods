@@ -1,4 +1,4 @@
-import { STATUS_LABELS } from "@/lib/ui";
+import { getT } from "@/i18n/server";
 
 const STYLES: Record<string, { wrap: string; dot: string }> = {
   missing: {
@@ -27,12 +27,13 @@ const STYLES: Record<string, { wrap: string; dot: string }> = {
   },
 };
 
-export function StatusBadge({ status }: { status: string }) {
+export async function StatusBadge({ status }: { status: string }) {
+  const { t } = await getT();
   const s = STYLES[status] ?? STYLES.unknown;
   return (
     <span className={`badge ${s.wrap}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} aria-hidden />
-      {STATUS_LABELS[status as keyof typeof STATUS_LABELS] ?? status}
+      {STYLES[status] ? t(`status.${status}` as never) : status}
     </span>
   );
 }
