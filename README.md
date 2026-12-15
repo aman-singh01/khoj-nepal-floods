@@ -109,6 +109,10 @@ Each decision has a short ADR in [`docs/decisions/`](docs/decisions/).
 | 5 | [Imported data stays unverified](docs/decisions/0005-importing-community-data-as-unverified.md) | Clear provenance, PII scrubbing and no export loops. |
 | 6 | [Grace period for feed changes](docs/decisions/0006-feed-reconciliation.md) | A human confirms removals, and a broken feed can't delete records. |
 
+## Security and privacy
+
+What is stored, what protects it, what does not yet, and a pre-deploy checklist: [SECURITY.md](SECURITY.md). Tests: `npm test` (unit) and `npm run test:e2e` (browser: flows, headers, axe accessibility scan; uses installed Chrome).
+
 ## Tech stack
 
 | Area | Tools |

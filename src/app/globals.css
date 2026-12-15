@@ -86,6 +86,13 @@ a {
   color: inherit;
 }
 
+/* The unlayered rule above beats @layer utilities/components, so a link styled as a
+   primary button kept the page text colour (dark on teal, contrast 3.5:1). */
+a.btn-primary,
+a.btn-primary:hover {
+  color: var(--accent-fg);
+}
+
 h1,
 h2,
 h3 {
