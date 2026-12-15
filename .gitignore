@@ -29,7 +29,6 @@ next-env.d.ts
 # editor / tooling
 .idea/
 .vscode/
-.claude/
 .vercel
 
 # misc
