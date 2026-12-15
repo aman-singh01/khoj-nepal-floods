@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { scoreName, phoneticKey, candidateTerms, MATCH_THRESHOLD } from "./fuzzy";
-import { normalizeName } from "./text";
+import { normalizeName, transliterateDevanagari } from "./text";
 
 const score = (q: string, c: string) => scoreName(normalizeName(q), normalizeName(c));
 
@@ -45,5 +45,30 @@ describe("candidateTerms", () => {
   it("adds first and last three letters of each word when wide", () => {
     expect(candidateTerms("arati shresta", true)).toEqual(expect.arrayContaining(["arati shresta", "arati", "shresta", "ara", "ati", "shr", "sta"]));
     expect(candidateTerms("arati shresta", false)).toEqual(["arati shresta", "arati", "shresta"]);
+  });
+});
+
+describe("Devanagari", () => {
+  const pairs: [string, string][] = [
+    ["आरती श्रेष्ठ", "Aarati Shrestha"],
+    ["धन बहादुर गुरुङ", "Dhan Bahadur Gurung"],
+    ["तेन्जिङ तामाङ", "Tenzing Tamang"],
+    ["सञ्जय थापा", "Sanjaya Thapa"],
+    ["रमेश पौडेल", "Ramesh Poudel"],
+    ["सुनिता पोखरेल", "Sunita Pokharel"],
+    ["कृष्ण अधिकारी", "Krishna Adhikari"],
+    ["हरि काफ्ले", "Hari Kafle"],
+    ["पेम्बा शेर्पा", "Pemba Sherpa"],
+    ["मीना ढकाल", "Mina Dhakal"],
+  ];
+  it("transliterates so that each name matches its Latin spelling above the threshold", () => {
+    for (const [dev, latin] of pairs) {
+      const t = normalizeName(transliterateDevanagari(dev));
+      expect(score(t, latin), `${dev} -> ${t}`).toBeGreaterThanOrEqual(MATCH_THRESHOLD);
+    }
+  });
+  it("does not match a different Devanagari name", () => {
+    const t = normalizeName(transliterateDevanagari("रमेश पौडेल"));
+    expect(score(t, "Sunita Pokharel")).toBeLessThan(MATCH_THRESHOLD);
   });
 });
