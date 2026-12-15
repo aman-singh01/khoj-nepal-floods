@@ -9,6 +9,7 @@ function person(overrides: Partial<Person> = {}): Person {
     recordType: "seeking",
     fullName: "Aarati Shrestha",
     nameNormalized: "aarati shrestha",
+    nameLatin: "aarati shrestha",
     alsoKnownAs: null,
     ageYears: 27,
     ageIsApprox: false,

@@ -11,8 +11,8 @@ import {
   type Note,
   type SituationUpdate,
 } from "@/db/schema";
-import { normalizeName } from "./text";
-import { scoreName, tokenize, MATCH_THRESHOLD } from "./fuzzy";
+import { normalizeName, nameKeys } from "./text";
+import { scoreName, candidateTerms, MATCH_THRESHOLD } from "./fuzzy";
 import { screenText, scrubContacts } from "./safety";
 import { RECORD_TTL_DAYS } from "./env";
 import type { PersonInput, NoteInput } from "./validation";
@@ -128,9 +128,7 @@ export async function createPerson(
     .values({
       recordType: input.recordType,
       fullName: input.fullName,
-      nameNormalized: normalizeName(
-        `${input.fullName} ${input.alsoKnownAs ?? ""}`,
-      ),
+      ...nameKeys(input.fullName, input.alsoKnownAs),
       alsoKnownAs: input.alsoKnownAs,
       ageYears: input.ageYears,
       ageIsApprox: input.ageIsApprox,
@@ -261,6 +259,16 @@ export interface SearchParams {
   limit?: number;
 }
 
+/**
+ * Best of: the query against the name as typed, and the Latin form of the query
+ * against the stored Latin form of the name (so Devanagari and Latin match each other).
+ * Rows written before name_latin existed have it empty; derive it on the fly.
+ */
+function matchScore(norm: string, queryLatin: string, p: { nameNormalized: string; nameLatin: string }): number {
+  const candLatin = p.nameLatin || nameKeys(p.nameNormalized).nameLatin;
+  return Math.max(scoreName(norm, p.nameNormalized), scoreName(queryLatin, candLatin));
+}
+
 export async function searchPersons(params: SearchParams): Promise<PublicPerson[]> {
   const db = await getDb();
   const limit = Math.min(params.limit ?? 60, 100);
@@ -285,19 +293,34 @@ export async function searchPersons(params: SearchParams): Promise<PublicPerson[
     return rows.map(toPublicPerson);
   }
 
-  // Name query: pull a broad candidate set with ILIKE, then rank in JS.
-  const likeTerms = [norm, ...tokenize(norm).filter((t) => t.length >= 3)];
+  // Name query: pull a candidate set with ILIKE, then rank in JS. The terms are the
+  // words plus their first/last 3 letters (so misspelt words still match). Rows are
+  // ordered by how many terms they match, then by recency, so that at tens of thousands
+  // of records the right person is not cut off by the row cap.
+  // Candidates are found in name_latin, the Latin-letter form stored with every record
+  // (transliterated for Devanagari names), using the Latin form of the query. So
+  // "आरती श्रेष्ठ" finds "Aarati Shrestha" and the reverse, at any database size.
+  // name_latin is lower-case, so a plain substring test (strpos) is enough.
+  const queryLatin = nameKeys(norm).nameLatin;
+  const terms = candidateTerms(queryLatin, true);
+  const has = (t: string) => sql`strpos(${persons.nameLatin}, ${t}) > 0`;
   const nameFilter = or(
-    ...likeTerms.map((t) => ilike(persons.nameNormalized, `%${t}%`)),
+    ...terms.map((t) => has(t)),
     ilike(persons.fullName, `%${q}%`),
+    // Rows from before the column existed (until `npm run db:migrate` fills it in).
+    eq(persons.nameLatin, ""),
   )!;
+  const termsMatched = sql<number>`(${sql.join(
+    terms.map((t) => sql`(CASE WHEN strpos(${persons.nameLatin}, ${t}) > 0 THEN 1 ELSE 0 END)`),
+    sql` + `,
+  )})`;
 
   let candidates = await db
     .select()
     .from(persons)
     .where(and(...filters, nameFilter))
-    .orderBy(desc(persons.createdAt))
-    .limit(600);
+    .orderBy(desc(termsMatched), desc(persons.createdAt))
+    .limit(1000);
 
   // Fallback for heavy typos that share no 3-gram token: rank recent records.
   if (candidates.length === 0) {
@@ -310,7 +333,7 @@ export async function searchPersons(params: SearchParams): Promise<PublicPerson[
   }
 
   const ranked = candidates
-    .map((p) => ({ p, score: scoreName(norm, p.nameNormalized) }))
+    .map((p) => ({ p, score: matchScore(norm, queryLatin, p) }))
     .filter((r) => r.score >= MATCH_THRESHOLD)
     .sort(
       (a, b) =>
@@ -491,7 +514,7 @@ export async function upsertImported(
   const personValues = {
     recordType: rec.recordType,
     fullName: rec.fullName,
-    nameNormalized: normalizeName(`${rec.fullName} ${rec.alsoKnownAs ?? ""}`),
+    ...nameKeys(rec.fullName, rec.alsoKnownAs),
     alsoKnownAs: rec.alsoKnownAs ?? null,
     ageYears: rec.ageYears ?? null,
     ageIsApprox: rec.ageIsApprox ?? false,
