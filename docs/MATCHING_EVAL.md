@@ -26,7 +26,7 @@ Khoj's core claim is that a family can find a missing person even when the name 
 1. **Candidate step.** Candidates are now pulled with the first and last three letters of each word as well as the whole words, and ordered by how many terms they match (then recency), so the right person is not cut off by the row cap.
 2. **Matcher.** Words are folded to a spelling-independent key (`sh`/`s`, `ph`/`f`, `v`/`b`, `aa`/`a`, doubled letters ...), each typed word is paired with its best-matching word of the candidate, and the score is half the weakest pair plus half the average. One misspelt word still matches; a different person who only shares a first name does not.
 3. **Threshold.** The cut-off moved from 0.3 to 0.6, chosen from the threshold table below.
-4. **Devanagari.** A Devanagari query is also searched as its Latin transliteration, and Devanagari-stored names are compared in transliteration.
+4. **Devanagari.** Every record stores a Latin-letter form of its name (`name_latin`, transliterated for Devanagari names). Candidates are found and scored in that column using the Latin form of the query, so a query in either script finds a name stored in either script.
 5. **Cheaper candidate SQL.** `strpos` instead of `ILIKE` (names are stored lower-case): this cut the search time by about half.
 
 **After the change:**
@@ -50,12 +50,14 @@ The rows labelled "all misspellings" in the full tables below include surname-on
 - **Synthetic data.** The misspellings are rule-generated and the matcher's spelling folding was designed with the same rules in mind, so the generated numbers are optimistic. The hand-written set is a check against that, but it is small and written by the same person. Real data from real searches is the missing test.
 - **Different people with almost the same name are indistinguishable.** In the 5,000-record run, 8% of absent-person queries still returned a person whose name scored 0.9 or more. A name alone cannot separate them; age, place and photo have to.
 - **Searching an absent person still shows something for most queries** (80% at 5,000 records, 99% at 20,000) because the pool of Nepali names is small and shared. The list is short (about 4 results at 5,000) rather than complete, so it is readable, but it is not a "no match" answer.
-- **Devanagari works on a small test only.** After the change, 10 of 10 Devanagari queries found the Latin-stored name (before: 0 of 10). Ten names, the same ten I used to check the transliteration, written by me: this shows the idea works, not how well. A Latin query for a name stored in Devanagari is only found when the record is among the 500 most recent (there is no way to match Latin letters against Devanagari text in SQL without a transliterated column). The transliteration is rough (it drops the final inherent "a" and ignores some conjuncts); the matcher tolerates small differences, but unusual names may fail.
+- **Devanagari works, tested on a small set only.** 10 of 10 Devanagari queries found the Latin-stored name (before: 0 of 10), and a unit test checks that a Latin query finds a Devanagari-stored name when 800 newer records exist. The ten names were written by me and not reviewed by a native speaker. The transliteration is rough (it drops the final inherent "a" and ignores some conjuncts); the matcher tolerates small differences, but unusual names may fail. Existing databases need `npm run db:migrate` once to fill the new column; until then unfilled rows are still found, but more slowly.
 - **Speed cost.** On the embedded in-memory Postgres on my laptop, a search took a median of 43 ms at 5,000 records and 204 ms at 20,000 before the change, and 96 ms and 184 ms after (`src/eval/latency.eval.ts`): slower at 5,000 records, no slower at 20,000. A real Postgres server should be faster, but I did not measure one. Lowering the candidate cap from 1,000 to 300 did not recover time and lost recall, so the cap stays.
 - **Large databases need an index.** The candidate step is still a table scan with `strpos`. Past tens of thousands of records, add `pg_trgm` or an in-memory trigram index; I have not measured that.
 - **Not measured:** a second similar data set, real misspellings from real families, Nepali-language names written in other scripts, concurrent load.
 
 ## Full results
+
+These tables were produced again after the `name_latin` column was added (a full re-run, about 18 minutes) and came out identical, so the column changes where the search looks, not what it returns for Latin-letter names.
 
 ### 500 records, 1200 queries (150 per kind)
 

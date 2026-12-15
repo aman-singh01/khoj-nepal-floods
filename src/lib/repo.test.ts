@@ -11,6 +11,10 @@ import {
   moderationVersion,
 } from "./repo";
 import type { PersonInput } from "./validation";
+import { getDb } from "@/db";
+import { persons } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { nameKeys } from "./text";
 
 function baseInput(over: Partial<PersonInput> = {}): PersonInput {
   return {
@@ -51,6 +55,25 @@ describe("createPerson + search", () => {
 
     expect((await searchPersons({ q: "सुनिता पोखरेल" })).some((p) => p.fullName === "Sunita Pokharel")).toBe(true);
     expect((await searchPersons({ q: "ramesh paudel" })).some((p) => p.fullName === "रमेश पौडेल")).toBe(true);
+  });
+
+  it("finds a Devanagari-stored record from a Latin query even when 800 newer records exist", async () => {
+    await createPerson(baseInput({ fullName: "गोपाल थापा" }), ctx);
+    const db = await getDb();
+    const exp = new Date(Date.now() + 864e6);
+    const filler = Array.from({ length: 800 }, (_, i) => {
+      const n = `Filler${i} Person${i}`;
+      return { fullName: n, ...nameKeys(n), editToken: "x", expiresAt: exp, moderationState: "published" as const };
+    });
+    for (let i = 0; i < filler.length; i += 200) await db.insert(persons).values(filler.slice(i, i + 200));
+    expect((await searchPersons({ q: "gopal thapa" })).some((p) => p.fullName === "गोपाल थापा")).toBe(true);
+  });
+
+  it("still finds records written before name_latin existed (empty column)", async () => {
+    const { id } = await createPerson(baseInput({ fullName: "Old Record Karki" }), ctx);
+    const db = await getDb();
+    await db.update(persons).set({ nameLatin: "" }).where(eq(persons.id, id));
+    expect((await searchPersons({ q: "old record karkee" })).some((p) => p.id === id)).toBe(true);
   });
 
   it("omits submitter contact details from public results", async () => {

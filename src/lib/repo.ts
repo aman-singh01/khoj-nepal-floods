@@ -11,7 +11,7 @@ import {
   type Note,
   type SituationUpdate,
 } from "@/db/schema";
-import { normalizeName, transliterateDevanagari, DEVANAGARI } from "./text";
+import { normalizeName, nameKeys } from "./text";
 import { scoreName, candidateTerms, MATCH_THRESHOLD } from "./fuzzy";
 import { screenText, scrubContacts } from "./safety";
 import { RECORD_TTL_DAYS } from "./env";
@@ -128,9 +128,7 @@ export async function createPerson(
     .values({
       recordType: input.recordType,
       fullName: input.fullName,
-      nameNormalized: normalizeName(
-        `${input.fullName} ${input.alsoKnownAs ?? ""}`,
-      ),
+      ...nameKeys(input.fullName, input.alsoKnownAs),
       alsoKnownAs: input.alsoKnownAs,
       ageYears: input.ageYears,
       ageIsApprox: input.ageIsApprox,
@@ -261,14 +259,14 @@ export interface SearchParams {
   limit?: number;
 }
 
-function matchScore(norm: string, latinNorm: string, candidate: string): number {
-  let best = scoreName(norm, candidate);
-  if (latinNorm) best = Math.max(best, scoreName(latinNorm, candidate));
-  if (DEVANAGARI.test(candidate)) {
-    const candLatin = normalizeName(transliterateDevanagari(candidate));
-    best = Math.max(best, scoreName(latinNorm || norm, candLatin));
-  }
-  return best;
+/**
+ * Best of: the query against the name as typed, and the Latin form of the query
+ * against the stored Latin form of the name (so Devanagari and Latin match each other).
+ * Rows written before name_latin existed have it empty; derive it on the fly.
+ */
+function matchScore(norm: string, queryLatin: string, p: { nameNormalized: string; nameLatin: string }): number {
+  const candLatin = p.nameLatin || nameKeys(p.nameNormalized).nameLatin;
+  return Math.max(scoreName(norm, p.nameNormalized), scoreName(queryLatin, candLatin));
 }
 
 export async function searchPersons(params: SearchParams): Promise<PublicPerson[]> {
@@ -299,19 +297,21 @@ export async function searchPersons(params: SearchParams): Promise<PublicPerson[
   // words plus their first/last 3 letters (so misspelt words still match). Rows are
   // ordered by how many terms they match, then by recency, so that at tens of thousands
   // of records the right person is not cut off by the row cap.
-  // A Devanagari query is also searched as its Latin transliteration, so that
-  // "आरती श्रेष्ठ" finds a record stored as "Aarati Shrestha".
-  const latinNorm = DEVANAGARI.test(norm) ? normalizeName(transliterateDevanagari(norm)) : "";
-  const terms = [...new Set([...candidateTerms(norm, true), ...(latinNorm ? candidateTerms(latinNorm, true) : [])])];
-  // name_normalized is already lower-case, so a plain substring test (strpos) is
-  // enough and is cheaper than ILIKE.
-  const has = (t: string) => sql`strpos(${persons.nameNormalized}, ${t}) > 0`;
+  // Candidates are found in name_latin, the Latin-letter form stored with every record
+  // (transliterated for Devanagari names), using the Latin form of the query. So
+  // "आरती श्रेष्ठ" finds "Aarati Shrestha" and the reverse, at any database size.
+  // name_latin is lower-case, so a plain substring test (strpos) is enough.
+  const queryLatin = nameKeys(norm).nameLatin;
+  const terms = candidateTerms(queryLatin, true);
+  const has = (t: string) => sql`strpos(${persons.nameLatin}, ${t}) > 0`;
   const nameFilter = or(
     ...terms.map((t) => has(t)),
     ilike(persons.fullName, `%${q}%`),
+    // Rows from before the column existed (until `npm run db:migrate` fills it in).
+    eq(persons.nameLatin, ""),
   )!;
   const termsMatched = sql<number>`(${sql.join(
-    terms.map((t) => sql`(CASE WHEN strpos(${persons.nameNormalized}, ${t}) > 0 THEN 1 ELSE 0 END)`),
+    terms.map((t) => sql`(CASE WHEN strpos(${persons.nameLatin}, ${t}) > 0 THEN 1 ELSE 0 END)`),
     sql` + `,
   )})`;
 
@@ -333,7 +333,7 @@ export async function searchPersons(params: SearchParams): Promise<PublicPerson[
   }
 
   const ranked = candidates
-    .map((p) => ({ p, score: matchScore(norm, latinNorm, p.nameNormalized) }))
+    .map((p) => ({ p, score: matchScore(norm, queryLatin, p) }))
     .filter((r) => r.score >= MATCH_THRESHOLD)
     .sort(
       (a, b) =>
@@ -514,7 +514,7 @@ export async function upsertImported(
   const personValues = {
     recordType: rec.recordType,
     fullName: rec.fullName,
-    nameNormalized: normalizeName(`${rec.fullName} ${rec.alsoKnownAs ?? ""}`),
+    ...nameKeys(rec.fullName, rec.alsoKnownAs),
     alsoKnownAs: rec.alsoKnownAs ?? null,
     ageYears: rec.ageYears ?? null,
     ageIsApprox: rec.ageIsApprox ?? false,
