@@ -84,6 +84,49 @@ test.describe("security headers", () => {
     expect(h["x-content-type-options"]).toBe("nosniff");
     expect(h["x-frame-options"]).toBe("DENY");
     expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(h["content-security-policy"]).toContain("object-src 'none'");
+  });
+});
+
+test.describe("script policy (CSP)", () => {
+  test("scripts need a per-request nonce; inline script is not allowed", async ({ request }) => {
+    const a = (await request.get("/")).headers()["content-security-policy"];
+    const b = (await request.get("/")).headers()["content-security-policy"];
+    expect(a).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+    expect(a).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+    expect(a).not.toMatch(/script-src[^;]*'unsafe-eval'/);
+    expect(a).not.toBe(b); // a fresh nonce each time
+  });
+
+  for (const path of ["/", "/report", "/persons", "/about", "/moderation"]) {
+    test(`${path} runs its scripts with no policy violations`, async ({ page }) => {
+      const problems: string[] = [];
+      page.on("console", (m) => { if (/content security policy|refused to/i.test(m.text())) problems.push(m.text()); });
+      await page.addInitScript(() => {
+        document.addEventListener("securitypolicyviolation", (e) => {
+          console.error("Content Security Policy violation: " + e.violatedDirective + " " + e.blockedURI);
+        });
+      });
+      await page.goto(path);
+      // Next.js sets window.next once its scripts have run and the page is hydrated.
+      await page.waitForFunction(() => typeof (window as unknown as { next?: unknown }).next !== "undefined");
+      expect(problems).toEqual([]);
+    });
+  }
+
+  test("injected markup with an inline event handler does not run", async ({ page }) => {
+    // The realistic XSS vector: attacker-controlled HTML ends up in the page. With no
+    // 'unsafe-inline', the browser refuses inline handlers.
+    await page.goto("/about");
+    const ran = await page.evaluate(async () => {
+      (window as unknown as { __x?: number }).__x = 0;
+      const d = document.createElement("div");
+      d.innerHTML = '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" onload="window.__x=1" onerror="window.__x=1">';
+      document.body.appendChild(d);
+      await new Promise((r) => setTimeout(r, 300));
+      return (window as unknown as { __x?: number }).__x;
+    });
+    expect(ran).toBe(0);
   });
 });
 
