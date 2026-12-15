@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "./index";
 import { persons, notes } from "./schema";
-import { normalizeName } from "../lib/text";
+import { nameKeys } from "../lib/text";
 import { RECORD_TTL_DAYS } from "../lib/env";
 
 const ttl = () => new Date(Date.now() + RECORD_TTL_DAYS * 86400_000);
@@ -105,7 +105,7 @@ async function main() {
   for (const r of rows) {
     await db.insert(persons).values({
       ...r,
-      nameNormalized: normalizeName(`${r.fullName} ${r.alsoKnownAs ?? ""}`),
+      ...nameKeys(r.fullName, r.alsoKnownAs),
       editToken: randomUUID(),
       source: "seed",
       expiresAt: ttl(),
