@@ -3,7 +3,7 @@
 [![Live](https://img.shields.io/badge/live-khoj--nepal--floods.vercel.app-2dd4bf)](https://khoj-nepal-floods.vercel.app)
 [![CI](https://github.com/aman-singh01/khoj-nepal-floods/actions/workflows/ci.yml/badge.svg)](https://github.com/aman-singh01/khoj-nepal-floods/actions/workflows/ci.yml)
 ![Next.js 15](https://img.shields.io/badge/Next.js-15-black)
-![Tests](https://img.shields.io/badge/tests-65%20passing-2dd4bf)
+![Tests](https://img.shields.io/badge/tests-141%20unit%20%2B%2040%20e2e-2dd4bf)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 Khoj (Nepali for "search") helps families find people separated by the August 2026 Bhotekoshi-Trishuli glacial flood. Users can report a missing person, post a sighting or status update, and search records by name in any spelling. It also lists official helplines and live news for the event, and exchanges records with other registries using the PFIF standard.
@@ -44,7 +44,7 @@ After a cross-border disaster, information about missing people is spread across
 | News | `/updates` collects Google News and UN News RSS, removes duplicates, tags each item and links to the source. Moderators can pin or hide items. |
 | PFIF exchange | `GET /api/pfif` exports Khoj records as [PFIF 1.4](https://zesty.ca/pfif/1.4/) with `?since=` deltas. `POST /api/pfif/import` accepts PFIF, CSV or JSON. Imported records keep their source and verification status and are never re-exported ([ADR-0001](docs/decisions/0001-pfif-as-interchange-format.md), [ADR-0005](docs/decisions/0005-importing-community-data-as-unverified.md)). |
 | Feed reconciliation | If an imported record disappears from its source, it gets a grace period, is held for a moderator after 24 hours, and is restored if it comes back. A truncated or failed feed is skipped so it can't wipe records ([ADR-0006](docs/decisions/0006-feed-reconciliation.md)). |
-| Moderation | Token-protected `/moderation` queue to publish or hide records, resolve reports, manage news and review records that left a feed. |
+| Moderation | `/moderation` queue for invited moderators to publish or hide records, resolve reports, manage news and review records that left a feed. Sign-in is an emailed one-time link; there are moderator and administrator roles, and an audit log of who did what ([setup](docs/MODERATORS.md), [ADR-0008](docs/decisions/0008-moderator-accounts.md)). |
 | Retention | Records expire after 180 days by default and can be deleted from the device that created them. |
 | Accessibility | Labelled controls, visible focus, reduced-motion support, light and dark themes, and search that works without JavaScript. |
 
@@ -109,6 +109,7 @@ Each decision has a short ADR in [`docs/decisions/`](docs/decisions/).
 | 5 | [Imported data stays unverified](docs/decisions/0005-importing-community-data-as-unverified.md) | Clear provenance, PII scrubbing and no export loops. |
 | 6 | [Grace period for feed changes](docs/decisions/0006-feed-reconciliation.md) | A human confirms removals, and a broken feed can't delete records. |
 | 7 | [Measured name matching](docs/decisions/0007-measured-name-matching.md) | Folding, candidate ordering and threshold chosen from a measurement ([results](docs/MATCHING_EVAL.md)). |
+| 8 | [Moderator accounts](docs/decisions/0008-moderator-accounts.md) | Invite-only emailed links and an audit log instead of one shared token; what it costs and what it does not cover. |
 
 ## Languages
 
@@ -137,7 +138,7 @@ npm run db:migrate             # create the schema
 npm run dev                    # http://localhost:3000
 ```
 
-The moderation page is at `/moderation`; the default token is `dev-moderator-token` (`MODERATION_TOKEN`). To pull live data once, run `npm run feeds:pull && npm run updates:pull`.
+The moderation page is at `/moderation`. Locally, put your address in `ADMIN_EMAILS` in `.env.local` and the sign-in link is printed in the terminal; or use the shared token `dev-moderator-token` until an administrator has signed in ([details](docs/MODERATORS.md)). To pull live data once, run `npm run feeds:pull && npm run updates:pull`.
 
 ## Scripts
 
@@ -165,15 +166,13 @@ The button imports the repo and asks for the environment variables. You also nee
 - [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md): operator runbook covering which agencies to contact, PFIF exchange, feed setup and a data-protection checklist.
 - [`docs/outreach-sodhera.md`](docs/outreach-sodhera.md): draft email proposing two-way sync with the registry currently imported one way.
 
-Running this as a real service would also need individual moderator accounts, a legal and privacy review in each country involved, a takedown process and coordination with the authorities and the Red Cross.
+Running this as a real service would also need a legal and privacy review in each country involved, a takedown process and coordination with the authorities and the Red Cross.
 
 ## Roadmap
 
 - Email or SMS alerts when a watched record gets a new sighting
 - Map of last-seen locations grouped by district
 - Outcomes dashboard: records over time, sources, and missing to safe progression
-- Auth.js magic-link sign-in with roles instead of a shared moderator token
-- Playwright end-to-end tests and an `axe` accessibility check
 
 ## License
 

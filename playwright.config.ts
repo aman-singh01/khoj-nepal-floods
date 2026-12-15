@@ -19,7 +19,7 @@ export default defineConfig({
   },
   webServer: {
     // Fresh embedded database each run: delete, migrate, build, serve.
-    command: `node -e "require('fs').rmSync('.pglite-e2e',{recursive:true,force:true})" && npm run db:migrate && npm run build && npm run start -- -p ${PORT}`,
+    command: `node -e "for (const d of ['.pglite-e2e','.e2e-mail']) require('fs').rmSync(d,{recursive:true,force:true})" && npm run db:migrate && npm run build && npm run start -- -p ${PORT}`,
     url: `http://localhost:${PORT}/api/health`,
     timeout: 300_000,
     reuseExistingServer: !process.env.CI,
@@ -27,6 +27,10 @@ export default defineConfig({
       DATABASE_URL: "pglite:./.pglite-e2e",
       IP_HASH_SALT: "e2e-salt",
       MODERATION_TOKEN: "e2e-moderator-token",
+      // Moderator accounts: this address may become the first administrator, and sign-in
+      // emails are written to a folder the tests read instead of being sent.
+      ADMIN_EMAILS: "admin@example.test",
+      MAIL_OUTBOX_DIR: ".e2e-mail",
       NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
     },
   },

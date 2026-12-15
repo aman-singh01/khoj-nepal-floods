@@ -29,7 +29,9 @@ Set environment variables (Project → Settings → Environment Variables):
 | --- | --- |
 | `DATABASE_URL` | the Postgres string from step 1 |
 | `IP_HASH_SALT` | any long random string |
-| `MODERATION_TOKEN` | a strong secret — unlocks `/moderation` and feed import |
+| `MODERATION_TOKEN` | a strong secret — header for the machine endpoints; opens `/moderation` only until the first administrator has signed in |
+| `ADMIN_EMAILS` | your address (comma-separated for several): becomes an administrator on first sign-in |
+| `RESEND_API_KEY`, `MAIL_FROM` | send the moderator sign-in email through Resend; see [`MODERATORS.md`](MODERATORS.md) |
 | `CRON_SECRET` | a strong secret — Vercel Cron sends it automatically |
 | `NEXT_PUBLIC_SITE_URL` | your deployed URL, e.g. `https://khoj.example.app` |
 | `BLOB_READ_WRITE_TOKEN` | from Vercel → Storage → Blob (for photo uploads) |
@@ -41,7 +43,7 @@ Deploy.
 
 - `GET /api/health` → `{ "ok": true }`
 - `/` renders; `/official` shows the verified helplines
-- `/moderation` → sign in with `MODERATION_TOKEN`
+- `/moderation` → enter your `ADMIN_EMAILS` address, open the emailed link and confirm. Until an administrator has signed in, `MODERATION_TOKEN` also works (under "No account yet?")
 - **Crons** (Project → Settings → Cron Jobs) shows two daily jobs:
   `/api/updates/refresh` and `/api/feeds/refresh`. Trigger one manually and
   check `/updates` / `/persons` populate. (Vercel Hobby caps cron at once per
@@ -57,7 +59,7 @@ step 1) and enable Actions. Or run `npm run data:watch` on any always-on box.
 ## 5. Before a real public launch
 
 See [`INTEGRATIONS.md` §5](INTEGRATIONS.md) — this is a template, not a staffed
-service. It needs real moderator accounts (not the shared token), a
-privacy/legal review for the jurisdictions involved, coordination with the
+service. Moderator accounts are built in ([`MODERATORS.md`](MODERATORS.md)); it
+still needs a privacy/legal review for the jurisdictions involved, coordination with the
 authorities and Red Cross, and every entry in `official-sources.ts` confirmed
 against a current advisory.

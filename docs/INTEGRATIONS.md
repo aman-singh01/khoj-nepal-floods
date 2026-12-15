@@ -156,8 +156,11 @@ days.
       a takedown path, and a point of contact.
 - [ ] **Provenance.** Keep imported records clearly attributed (Khoj does this)
       and never present a community report as an official confirmation.
-- [ ] **Moderator accounts.** Replace the shared `MODERATION_TOKEN` with real
-      per-person accounts before handing the import capability to anyone.
+- [x] **Moderator accounts.** Built in: per-person accounts, emailed one-time
+      sign-in links and an audit log (see [`MODERATORS.md`](MODERATORS.md)).
+      Machine callers of `POST /api/pfif/import` still send a shared secret in a
+      header (`MODERATION_TOKEN` or `CRON_SECRET`), so do not hand that to a
+      partner you cannot revoke; per-partner keys are not built.
 - [ ] **Verify every helpline** against the current official advisory.
 - [ ] **ICRC first.** Where possible, route families to ICRC Restoring Family
       Links rather than creating a parallel authority.
