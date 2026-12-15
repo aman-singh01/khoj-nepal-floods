@@ -6,7 +6,9 @@ import type { ActionState } from "@/lib/forms";
 import { Field, inputClass } from "./Field";
 import { Callout } from "./Callout";
 import { SubmitButton } from "./SubmitButton";
-import { SEXES, STATUSES, STATUS_LABELS } from "@/lib/validation";
+import { SEXES, STATUSES } from "@/lib/validation";
+import { useT } from "@/i18n/client";
+import { translateServerMessage } from "@/i18n/translate";
 
 const initial: ActionState = { ok: false };
 
@@ -19,29 +21,24 @@ export function ReportForm({
 }) {
   const [state, action] = useActionState(submitPerson, initial);
   const [type, setType] = useState<"seeking" | "info">(defaultType);
-  const err = state.errors ?? {};
+  const { t } = useT();
+  const err = Object.fromEntries(
+    Object.entries(state.errors ?? {}).map(([k, v]) => [k, translateServerMessage(t, v) ?? v]),
+  );
 
   return (
     <form action={action} className="space-y-5">
       {state.message && !state.ok && (
-        <Callout tone="danger">{state.message}</Callout>
+        <Callout tone="danger">{translateServerMessage(t, state.message)}</Callout>
       )}
 
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">This record is…</legend>
+        <legend className="mb-2 text-sm font-medium">{t("form.thisRecordIs")}</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           {(
             [
-              [
-                "seeking",
-                "I am looking for this person",
-                "They are missing and I want to be contacted with information.",
-              ],
-              [
-                "info",
-                "I have information about this person",
-                "I have seen them, or I know they are safe / injured / deceased.",
-              ],
+              ["seeking", t("form.seekingHead"), t("form.seekingSub")],
+              ["info", t("form.infoHead"), t("form.infoSub")],
             ] as const
           ).map(([value, heading, sub]) => (
             <label
@@ -70,7 +67,7 @@ export function ReportForm({
       </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Full name" name="fullName" required error={err.fullName}>
+        <Field label={t("form.fullName")} name="fullName" required error={err.fullName}>
           <input
             id="fullName"
             name="fullName"
@@ -80,14 +77,14 @@ export function ReportForm({
           />
         </Field>
         <Field
-          label="Also known as / nickname"
+          label={t("form.alsoKnownAs")}
           name="alsoKnownAs"
           error={err.alsoKnownAs}
         >
           <input id="alsoKnownAs" name="alsoKnownAs" className={inputClass} />
         </Field>
 
-        <Field label="Age (years)" name="ageYears" error={err.ageYears}>
+        <Field label={t("form.age")} name="ageYears" error={err.ageYears}>
           <div className="flex items-center gap-3">
             <input
               id="ageYears"
@@ -98,30 +95,30 @@ export function ReportForm({
               className={inputClass}
             />
             <label className="flex shrink-0 items-center gap-1 text-sm text-muted">
-              <input type="checkbox" name="ageIsApprox" value="on" /> approx.
+              <input type="checkbox" name="ageIsApprox" value="on" /> {t("form.approx")}
             </label>
           </div>
         </Field>
-        <Field label="Sex" name="sex" error={err.sex}>
+        <Field label={t("form.sex")} name="sex" error={err.sex}>
           <select id="sex" name="sex" defaultValue="unknown" className={inputClass}>
             {SEXES.map((s) => (
               <option key={s} value={s}>
-                {s[0].toUpperCase() + s.slice(1)}
+                {t(`sexOpt.${s}` as never)}
               </option>
             ))}
           </select>
         </Field>
 
-        <Field label="Nationality" name="nationality" error={err.nationality}>
+        <Field label={t("form.nationality")} name="nationality" error={err.nationality}>
           <input
             id="nationality"
             name="nationality"
-            placeholder="e.g. Nepal, India"
+            placeholder={t("form.nationalityExample")}
             className={inputClass}
           />
         </Field>
         <Field
-          label="Home town / district"
+          label={t("form.home")}
           name="homeLocation"
           error={err.homeLocation}
         >
@@ -129,18 +126,18 @@ export function ReportForm({
         </Field>
 
         <Field
-          label="Last seen location"
+          label={t("form.lastSeenPlace")}
           name="lastSeenLocation"
           error={err.lastSeenLocation}
         >
           <input
             id="lastSeenLocation"
             name="lastSeenLocation"
-            placeholder="Village, ward, landmark, camp…"
+            placeholder={t("form.lastSeenPlaceExample")}
             className={inputClass}
           />
         </Field>
-        <Field label="Last seen date" name="lastSeenAt" error={err.lastSeenAt}>
+        <Field label={t("form.lastSeenDate")} name="lastSeenAt" error={err.lastSeenAt}>
           <input
             id="lastSeenAt"
             name="lastSeenAt"
@@ -152,15 +149,15 @@ export function ReportForm({
 
       {type === "info" && (
         <Field
-          label="What do you know about them?"
+          label={t("form.whatKnow")}
           name="status"
           error={err.status}
-          hint="Choose the status you can personally attest to."
+          hint={t("form.whatKnowHint")}
         >
           <select id="status" name="status" defaultValue="seen_alive" className={inputClass}>
             {STATUSES.filter((s) => s !== "missing").map((s) => (
               <option key={s} value={s}>
-                {STATUS_LABELS[s]}
+                {t(`status.${s}` as never)}
               </option>
             ))}
           </select>
@@ -168,10 +165,10 @@ export function ReportForm({
       )}
 
       <Field
-        label="Description"
+        label={t("form.description")}
         name="description"
         error={err.description}
-        hint="Clothing when last seen, height/build, distinguishing marks, medical needs. Do NOT put phone numbers or emails here — use the fields below."
+        hint={t("form.descriptionHint")}
       >
         <textarea
           id="description"
@@ -182,10 +179,10 @@ export function ReportForm({
       </Field>
 
       <Field
-        label="Photo"
+        label={t("form.photo")}
         name="photo"
         error={err.photo}
-        hint="JPEG, PNG or WebP, up to 6 MB. Optional but helps recognition."
+        hint={t("form.photoHint")}
       >
         <input
           id="photo"
@@ -198,14 +195,12 @@ export function ReportForm({
 
       <fieldset className="grid gap-4 rounded-2xl border border-border bg-surface-2/60 p-5 shadow-sm sm:grid-cols-2">
         <legend className="rounded-md bg-surface px-2 py-0.5 text-sm font-medium">
-          Your details (kept private)
+          {t("form.yourDetails")}
         </legend>
         <p className="text-sm text-muted sm:col-span-2">
-          Your phone and email are <strong>never shown publicly</strong>. They are
-          used only so moderators can relay messages to you and so you can edit
-          this record.
+          {t("form.privateNote")}
         </p>
-        <Field label="Your name" name="authorName" required error={err.authorName}>
+        <Field label={t("form.yourName")} name="authorName" required error={err.authorName}>
           <input
             id="authorName"
             name="authorName"
@@ -214,18 +209,18 @@ export function ReportForm({
           />
         </Field>
         <Field
-          label="Relationship to the person"
+          label={t("form.relationship")}
           name="authorRelation"
           error={err.authorRelation}
         >
           <input
             id="authorRelation"
             name="authorRelation"
-            placeholder="e.g. daughter, friend, hospital staff"
+            placeholder={t("form.relationshipExample")}
             className={inputClass}
           />
         </Field>
-        <Field label="Your email" name="authorEmail" error={err.authorEmail}>
+        <Field label={t("form.yourEmail")} name="authorEmail" error={err.authorEmail}>
           <input
             id="authorEmail"
             name="authorEmail"
@@ -233,7 +228,7 @@ export function ReportForm({
             className={inputClass}
           />
         </Field>
-        <Field label="Your phone" name="authorPhone" error={err.authorPhone}>
+        <Field label={t("form.yourPhone")} name="authorPhone" error={err.authorPhone}>
           <input id="authorPhone" name="authorPhone" className={inputClass} />
         </Field>
       </fieldset>
@@ -241,7 +236,7 @@ export function ReportForm({
       {/* Honeypot: hidden from humans, tempting to bots. */}
       <div aria-hidden className="hidden">
         <label>
-          Company website
+          {t("honeypot")}
           <input name="company_website" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
@@ -250,14 +245,12 @@ export function ReportForm({
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" name="consent" value="on" className="mt-1" />
           <span>
-            I have a legitimate reason to share this information, it is accurate to
-            the best of my knowledge, and I understand it will be shown publicly to
-            help locate this person. I can ask for it to be removed at any time.
+            {t("form.consent")}
           </span>
         </label>
       </Field>
 
-      <SubmitButton pendingText="Submitting…">Submit record</SubmitButton>
+      <SubmitButton pendingText={t("form.submitting")}>{t("form.submit")}</SubmitButton>
     </form>
   );
 }
