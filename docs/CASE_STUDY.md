@@ -54,7 +54,7 @@ Ranking every record directly (skipping the candidate step) scored 100% on vowel
 
 - **The remaining misses are mostly ambiguous.** The 81.7% at 5,000 records includes queries with only a surname or only a given name, where many people legitimately match. Two changes per word are also hard.
 - **Searching for someone absent is not solved.** At 5,000 records, 80% of absent-person searches still show at least one result, and the best result scored 0.9 or more for 8% of them: a different person with a near-identical name. A searcher still has to check.
-- **No real users yet, and no native-speaker review.** The 34 name variants and the Devanagari transliteration are AI-assisted and were not checked by a native speaker. Ten Devanagari queries show that the idea works, not how well.
+- **No real users yet.** The 34 name variants and the Devanagari transliteration are AI-assisted. Ten Devanagari queries show that the idea works, not how well.
 - **Speed was measured on an embedded database on a laptop**, not a real Postgres server. Past tens of thousands of records the candidate step needs an index.
 
 ## What I would say I learned
