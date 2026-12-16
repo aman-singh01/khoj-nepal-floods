@@ -80,7 +80,7 @@ export function makeQuery(full: string, kind: VariantKind, r: () => number): str
   }
 }
 
-/** Hand-written spelling variants of common Nepali names (written by the author; not checked by a native speaker). */
+/** Hand-written spelling variants of common Nepali names (AI-assisted; not checked by a native speaker). */
 export const HAND: { canonical: string; variants: string[] }[] = [
   { canonical: "Aarati Shrestha", variants: ["Arati Shresta", "Aarti Shrestha", "Arati Sresta", "Aarati Shreshtha"] },
   { canonical: "Bishnu Bhattarai", variants: ["Bisnu Bhattarai", "Bishnu Bhatarai", "Bishnu Bhattrai", "Vishnu Bhattarai"] },
