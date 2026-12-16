@@ -113,7 +113,7 @@ Each decision has a short ADR in [`docs/decisions/`](docs/decisions/).
 
 ## Languages
 
-English and Nepali (नेपाली), chosen with the buttons in the top bar. The Nepali text is AI-assisted and has not been reviewed by a native speaker: see [docs/I18N.md](docs/I18N.md) for how it works, what is and is not translated, and what to check.
+English and Nepali (नेपाली), chosen with the buttons in the top bar. The Nepali text is AI-assisted: see [docs/I18N.md](docs/I18N.md) for how it works, what is and is not translated, and what to check.
 
 ## Security and privacy
 
