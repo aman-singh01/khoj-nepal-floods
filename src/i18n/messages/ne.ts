@@ -1,6 +1,6 @@
 import type { MessageKey } from "./en";
 
-// Nepali interface text. NOT yet reviewed by a native speaker: see docs/I18N.md.
+// Nepali interface text. AI-assisted; not reviewed by a native speaker: see docs/I18N.md.
 export const ne: Record<MessageKey, string> = {
   "lang.label": "भाषा",
   "nav.tagline": "नेपाल बाढी · हराएका मानिस खोज्नुहोस्",
