@@ -15,7 +15,8 @@ export function analyticsUrl(raw: string): string | null {
   } catch {
     return null;
   }
-  if (url.pathname === "/moderation" || url.pathname.startsWith("/moderation/")) return null;
+  if (url.pathname === "/moderation" || url.pathname.startsWith("/moderation/"))
+    return null;
   const path = url.pathname.replace(/^\/persons\/[^/]+/, "/persons/[id]");
   return `${url.origin}${path}`;
 }
