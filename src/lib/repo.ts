@@ -269,6 +269,14 @@ function matchScore(norm: string, queryLatin: string, p: { nameNormalized: strin
   return Math.max(scoreName(norm, p.nameNormalized), scoreName(queryLatin, candLatin));
 }
 
+/**
+ * Escape the characters LIKE treats as wildcards, so a search for "50%" or "a_b" means
+ * those characters and cannot be used to match every row.
+ */
+export function escapeLike(s: string): string {
+  return s.replace(/[\\%_]/g, "\\$&");
+}
+
 export async function searchPersons(params: SearchParams): Promise<PublicPerson[]> {
   const db = await getDb();
   const limit = Math.min(params.limit ?? 60, 100);
@@ -277,7 +285,7 @@ export async function searchPersons(params: SearchParams): Promise<PublicPerson[
   if (params.status) filters.push(eq(persons.status, params.status));
   if (params.recordType) filters.push(eq(persons.recordType, params.recordType));
   if (params.nationality)
-    filters.push(ilike(persons.nationality, `%${params.nationality}%`));
+    filters.push(ilike(persons.nationality, `%${escapeLike(params.nationality)}%`));
 
   const q = params.q?.trim();
   const norm = q ? normalizeName(q) : "";
@@ -306,7 +314,7 @@ export async function searchPersons(params: SearchParams): Promise<PublicPerson[
   const has = (t: string) => sql`strpos(${persons.nameLatin}, ${t}) > 0`;
   const nameFilter = or(
     ...terms.map((t) => has(t)),
-    ilike(persons.fullName, `%${q}%`),
+    ilike(persons.fullName, `%${escapeLike(q ?? "")}%`),
     // Rows from before the column existed (until `npm run db:migrate` fills it in).
     eq(persons.nameLatin, ""),
   )!;

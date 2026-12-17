@@ -4,6 +4,7 @@ import {
   type UpdateFeed,
 } from "@/config/update-feeds";
 import { upsertUpdate, lastUpdateFetch } from "@/lib/repo";
+import { fetchPublicText } from "@/lib/safe-fetch";
 import { parseFeed, splitGoogleNewsTitle } from "./rss";
 import { fetchReliefWeb } from "./reliefweb";
 import type { NormalizedUpdate, RefreshResult } from "./types";
@@ -11,25 +12,15 @@ import type { NormalizedUpdate, RefreshResult } from "./types";
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_AGE_DAYS = 30;
 
-async function fetchText(url: string): Promise<string> {
-  const ctrl = new AbortController();
-  const to = setTimeout(() => ctrl.abort(), 15_000);
-  try {
-    const res = await fetch(url, {
-      signal: ctrl.signal,
-      headers: {
-        "user-agent": "Mozilla/5.0 (compatible; Khoj-finder/1.0; +updates)",
-        accept: "application/rss+xml, application/atom+xml, application/xml, text/xml",
-      },
-      redirect: "follow",
-    });
-    if (!res.ok) throw new Error(`${res.status}`);
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength > MAX_BYTES) throw new Error("feed too large");
-    return new TextDecoder().decode(buf);
-  } finally {
-    clearTimeout(to);
-  }
+function fetchText(url: string): Promise<string> {
+  return fetchPublicText(url, {
+    maxBytes: MAX_BYTES,
+    timeoutMs: 15_000,
+    headers: {
+      "user-agent": "Mozilla/5.0 (compatible; Khoj-finder/1.0; +updates)",
+      accept: "application/rss+xml, application/atom+xml, application/xml, text/xml",
+    },
+  });
 }
 
 function matchesFilter(u: NormalizedUpdate, terms?: string[]): boolean {
