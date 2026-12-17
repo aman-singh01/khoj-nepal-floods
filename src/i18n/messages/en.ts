@@ -224,6 +224,7 @@ export const en = {
   "about.pv3": "We store a one-way hash of submitter IP addresses (never the address itself) to limit spam and abuse.",
   "about.pv4": "Each record is marked to expire after a set period (default 180 days). Expired records are deleted when the site operator runs the clean-up, and a record can be removed on request at any time.",
   "about.pv5": "Anyone can request removal of a record about them or their family by contacting the moderators.",
+  "about.pv6": "We count page views with Vercel Web Analytics, which does not use cookies. Search terms, record IDs and moderator pages are removed before anything is sent, so the count never shows whose record was viewed.",
   "official.title": "Official help",
   "official.lead": "Government and Red Cross services for people affected by the {event}. Khoj is not run by any of them.",
   "official.engNote": "The descriptions of the services below are in English. Phone numbers and links are the same in every language.",
