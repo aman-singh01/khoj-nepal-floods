@@ -1,26 +1,18 @@
 import { parsePfif } from "./pfif";
 import { csvToRecords } from "./csv";
+import { fetchPublicText } from "@/lib/safe-fetch";
 import { upsertImported, reconcileImported } from "@/lib/repo";
 import type { OfficialSource } from "@/config/official-sources";
 import type { IngestResult, NormalizedRecord } from "./types";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
-async function fetchText(url: string): Promise<string> {
-  const ctrl = new AbortController();
-  const to = setTimeout(() => ctrl.abort(), 20_000);
-  try {
-    const res = await fetch(url, {
-      signal: ctrl.signal,
-      headers: { "user-agent": "Khoj-feed-puller/1.0" },
-    });
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength > MAX_BYTES) throw new Error("feed too large");
-    return new TextDecoder().decode(buf);
-  } finally {
-    clearTimeout(to);
-  }
+function fetchText(url: string): Promise<string> {
+  return fetchPublicText(url, {
+    maxBytes: MAX_BYTES,
+    timeoutMs: 20_000,
+    headers: { "user-agent": "Khoj-feed-puller/1.0" },
+  });
 }
 
 function jsonToRecords(

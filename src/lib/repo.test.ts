@@ -9,6 +9,7 @@ import {
   personVersion,
   feedVersion,
   moderationVersion,
+  escapeLike,
 } from "./repo";
 import type { PersonInput } from "./validation";
 import { getDb } from "@/db";
@@ -200,5 +201,21 @@ describe("live version stamps", () => {
       ctx,
     );
     expect(await moderationVersion()).not.toBe(v1);
+  });
+});
+
+describe("search wildcards", () => {
+  it("escapes LIKE wildcards", () => {
+    expect(escapeLike("50%_off\\")).toBe("50\\%\\_off\\\\");
+  });
+
+  it("does not treat % or _ in the nationality filter as a wildcard", async () => {
+    await createPerson(baseInput({ fullName: "Wildcard Probe Person", nationality: "Nepal" }), ctx);
+    const names = async (nationality: string) =>
+      (await searchPersons({ nationality })).map((p) => p.fullName);
+    expect(await names("nep")).toContain("Wildcard Probe Person"); // a plain substring still works
+    expect(await names("%")).not.toContain("Wildcard Probe Person");
+    expect(await names("n_pal")).not.toContain("Wildcard Probe Person");
+    expect(await names("ne%al")).not.toContain("Wildcard Probe Person");
   });
 });
