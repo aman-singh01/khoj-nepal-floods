@@ -4,6 +4,7 @@ import { Inter, Fraunces, Noto_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
+import { VisitCounter } from "@/components/VisitCounter";
 import { SITE_URL } from "@/lib/env";
 import { getLocale } from "@/i18n/server";
 import { I18nProvider } from "@/i18n/client";
@@ -84,6 +85,8 @@ export default async function RootLayout({
           </main>
           <Footer />
         </I18nProvider>
+        {/* Counts visits on the live site only, never in previews, tests or local runs. */}
+        {process.env.VERCEL_ENV === "production" ? <VisitCounter /> : null}
       </body>
     </html>
   );

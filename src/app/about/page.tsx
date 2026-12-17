@@ -57,6 +57,7 @@ export default async function AboutPage() {
           <li>{t("about.pv3")}</li>
           <li>{t("about.pv4")}</li>
           <li>{t("about.pv5")}</li>
+          <li>{t("about.pv6")}</li>
         </ul>
       </section>
     </div>
