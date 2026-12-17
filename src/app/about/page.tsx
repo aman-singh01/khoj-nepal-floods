@@ -15,7 +15,7 @@ export default async function AboutPage() {
         <h1 className="font-display text-2xl font-semibold">{t("about.title")}</h1>
         <p className="leading-relaxed text-muted">
           {t("about.p1a")}{" "}
-          <a className={link} href="https://zesty.ca/pfif/1.4/">
+          <a className={link} href="https://web.archive.org/web/20260718113026/http://zesty.ca/pfif/1.4/">
             PFIF
           </a>{" "}
           {t("about.p1b")}
